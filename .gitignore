@@ -1,0 +1,5 @@
+__pycache__/
+slim_test/
+*_web_release.zip
+.DS_Store
+dist/
