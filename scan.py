@@ -8,8 +8,10 @@ Everything here errs on the side of keeping a part: a wrong "used" costs a few k
 from __future__ import annotations
 
 import fnmatch
+import hashlib
 import json
 import re
+import struct
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -19,9 +21,10 @@ TAG_TYPE = re.compile(r'^\[(?:node|sub_resource|ext_resource|gd_resource)\b[^\n]
 IMPORT_VALUE = r'^{}="?([^"\n]*)"?$'
 TEXT_SUFFIXES = {".gd", ".tscn", ".tres", ".gdshader", ".csv", ".json", ".po", ".txt", ".cfg"}
 IMAGE_MODULES = {"jpg": "jpg", "webp": "webp", "svg": "svg", "bmp": "bmp", "tga": "tga", "ktx": "ktx", "dds": "dds"}
-# Right-to-left scripts and scripts whose letters change shape, which only the advanced text server can lay out.
-COMPLEX_SCRIPT = re.compile("[\u0590-\u08ff\u0900-\u0dff\u0e00-\u0eff\u0f00-\u109f\u1780-\u17ff\ufb1d-\ufdff\ufe70-\ufeff]")
-COMPLEX_LOCALE = re.compile(r"\b(?:ar|he|fa|ur|hi|bn|ta|te|ml|kn|gu|pa|mr|ne|si|th|lo|my|km|bo)(?:_[A-Z]{2})?\b")
+# Scripts that run right to left, change the shape of letters, or wrap without spaces. Only the advanced text server
+# handles those: the small one breaks lines at spaces.
+COMPLEX_SCRIPT = re.compile("[\u0590-\u08ff\u0900-\u0dff\u0e00-\u0eff\u0f00-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\ufb1d-\ufdff\ufe70-\ufeff]")
+COMPLEX_LOCALE = re.compile(r"\b(?:ar|he|fa|ur|hi|bn|ta|te|ml|kn|gu|pa|mr|ne|si|th|lo|my|km|bo|zh|ja)(?:_\w+)?\b")
 # Crypto classes live in core, but only the mbedtls module makes them work.
 CRYPTO = {"Crypto", "CryptoKey", "X509Certificate", "HMACContext", "TLSOptions", "StreamPeerTLS", "PacketPeerDTLS", "DTLSServer"}
 # Godot keeps these with everything that inherits them: disabling them clashes with unrelated classes, or the engine
@@ -32,7 +35,7 @@ ENGINE_MADE = (
     "Image", "ImageTexture", "CompressedTexture2D", "PlaceholderTexture2D", "DPITexture", "AtlasTexture", "Theme", "World2D",
     "World3D", "ViewportTexture", "ButtonGroup", "PackedScene", "GDScript", "Shader", "ShaderMaterial", "Environment",
 )
-# What an imported 3D scene can contain. The file is binary, so its content isn't read.
+# What an imported 3D scene can contain, for a project Godot hasn't imported yet.
 SCENE_3D = (
     "Node3D", "MeshInstance3D", "ArrayMesh", "Skeleton3D", "Skin", "BoneAttachment3D", "Camera3D", "DirectionalLight3D",
     "OmniLight3D", "SpotLight3D", "AnimationPlayer", "AnimationLibrary", "Animation", "StandardMaterial3D", "ORMMaterial3D",
@@ -60,6 +63,7 @@ class Engine:
 
     def __init__(self, source: Path) -> None:
         self.classes: dict[str, ClassInfo] = {}
+        self.text_classes: set[str] = set()  # those that draw text with a font from the theme
         for path in [*source.glob("doc/classes/*.xml"), *source.glob("modules/*/doc_classes/*.xml")]:
             root = ET.parse(path).getroot()
             if root.tag != "class" or root.get("api_type") == "editor":
@@ -71,6 +75,8 @@ class Engine:
                     info.members.setdefault(member.get("name", ""), set()).update(types)
                     info.links |= types
             self.classes[root.get("name", "")] = info
+            if root.find(".//theme_item[@data_type='font']") is not None or root.find("./members/member[@type='Font']") is not None:
+                self.text_classes.add(root.get("name", ""))
         if not self.classes:
             raise ScanError(f"No class reference in {source}: is this the Godot source?")
         for header in [*source.glob("scene/**/*.h"), *source.glob("modules/**/*.h")]:
@@ -120,7 +126,10 @@ class Usage:
     options: dict[str, str] = field(default_factory=dict)  # build options and modules that must stay on
     words: set[str] = field(default_factory=set)  # every name in the scripts, to follow calls such as a.b().c
     warnings: list[str] = field(default_factory=list)
+    not_imported: list[str] = field(default_factory=list)  # 3D scenes whose content had to be guessed
     threads: bool = False
+    physics_3d: tuple[str, ...] = ("godot_physics_3d",)  # the 3D physics engine named in the project settings
+    own_font: bool = False  # the project sets a font for all its text, so Godot's built-in one is never drawn
 
     def need(self, option: str, why: str) -> None:
         self.options.setdefault(option, why)
@@ -221,8 +230,24 @@ def scan_script(source: str, where: str, engine: Engine, usage: Usage, first_lin
             usage.need(f"module_{module}_enabled", f"{where} (loads images while running)")
     if calls(r"\bFontFile\b") and calls(r"\bload_dynamic_font\s*\(|\.data\s*="):
         usage.need("module_freetype_enabled", f"{where} (loads fonts while running)")
+    if calls(r"\bget_theme_(?:default_)?font\s*\(|\bfallback_font\b|\btooltip_text\b"):
+        usage.classes.setdefault("Label", f"{where} (draws text)")
     if calls(r"\bopentype_features\b|\bfont_features\b|\bTEXT_DIRECTION_RTL\b"):
         usage.need("module_text_server_adv_enabled", where)
+
+
+def imported_scene(path: Path, settings: str) -> bytes | None:
+    """What Godot made of an imported 3D scene, if it has imported the file as it is now."""
+    project = next((folder for folder in path.parents if (folder / "project.godot").exists()), None)
+    source, name = path.with_suffix(""), setting(settings, "path").removeprefix("res://")
+    if not project or not name or not source.exists():
+        return None
+    scene, sums = project / name, (project / name).with_suffix(".md5")
+    if not scene.exists() or not sums.exists():
+        return None
+    if setting(sums.read_text(), "source_md5") != hashlib.md5(source.read_bytes()).hexdigest():
+        return None
+    return resource_bytes(scene)
 
 
 def scan_import(path: Path, where: str, engine: Engine, usage: Usage) -> None:
@@ -253,9 +278,15 @@ def scan_import(path: Path, where: str, engine: Engine, usage: Usage) -> None:
         elif mode == "4":
             usage.need("module_basis_universal_enabled", where)
     elif importer == "scene" or kind == "PackedScene":
-        for name in SCENE_3D:
+        content = imported_scene(path, text)
+        names = class_names(content, engine) if content is not None else SCENE_3D
+        if content is None:
+            usage.not_imported.append(where.removesuffix(".import"))
+        for name in names:
             usage.classes.setdefault(name, f"{where} (imported 3D scene)")
         usage.need("module_webp_enabled", f"{where} (embedded textures)")
+        if "2" in (setting(text, "gltf/embedded_image_handling"), setting(text, "fbx/embedded_image_handling")):
+            usage.need("module_basis_universal_enabled", f"{where} (embedded textures)")
 
 
 def scan_resource(path: Path, where: str, engine: Engine, usage: Usage) -> None:
@@ -267,6 +298,8 @@ def scan_resource(path: Path, where: str, engine: Engine, usage: Usage) -> None:
     for match in re.finditer(r'^script/source = "(.*?)(?<!\\)"$', text, re.M | re.S):
         source = match.group(1).replace('\\"', '"').replace("\\\\", "\\")
         scan_script(source, where, engine, usage, text.count("\n", 0, match.start()) + 1)
+    if re.search(r"^tooltip_text = ", text, re.M):
+        usage.classes.setdefault("Label", f"{where} (tooltip)")
     if re.search(r"^physics_layer_\d+/", text, re.M):
         usage.classes.setdefault("StaticBody2D", f"{where} (tile collisions)")
     if re.search(r"^navigation_layer_\d+/", text, re.M):
@@ -275,14 +308,51 @@ def scan_resource(path: Path, where: str, engine: Engine, usage: Usage) -> None:
         usage.need("module_text_server_adv_enabled", where)
 
 
-def scan_binary(path: Path, where: str, engine: Engine, usage: Usage) -> None:
+def unzstd(data: bytes, size: int) -> bytes:
+    try:
+        from compression import zstd  # Python 3.14
+    except ImportError:
+        import zstandard
+        return zstandard.ZstdDecompressor().decompress(data, max_output_size=size)
+    return zstd.decompress(data)
+
+
+def resource_bytes(path: Path) -> bytes | None:
+    """The content of a binary scene or resource, or None if it can't be unpacked. The layout is in file_access_compressed.cpp."""
     data = path.read_bytes()
-    if data[:4] != b"RSRC":
-        usage.warnings.append(f"{where} is a compressed binary file and was not read. Save it as .tscn or .tres, or name what it uses with --keep.")
+    if data[:4] != b"RSCC":
+        return data
+    try:
+        mode, block, total = struct.unpack_from("<III", data, 4)
+        if mode != 2 or not block:  # Godot only writes Zstandard here
+            return None
+        count = total // block + 1
+        start, parts = 16 + 4 * count, []
+        for length in struct.unpack_from(f"<{count}I", data, 16):
+            parts.append(unzstd(data[start : start + length], block) if length else b"")
+            start += length
+    except Exception:  # each Zstandard package has its own error type
+        return None
+    return b"".join(parts)
+
+
+def class_names(data: bytes, engine: Engine) -> list[str]:
+    return sorted({raw.decode() for raw in re.findall(rb"[A-Z][A-Za-z0-9_]{2,}", data)} & set(engine.classes))
+
+
+def scan_binary(path: Path, where: str, engine: Engine, usage: Usage) -> None:
+    data = resource_bytes(path)
+    if data is None:
+        usage.warnings.append(f"{where} could not be read. Save it as .tscn or .tres, or name what it uses with --keep.")
         return
-    for raw in re.findall(rb"[A-Z][A-Za-z0-9_]{2,}", data):
-        if raw.decode() in engine.classes:
-            usage.classes.setdefault(raw.decode(), where)
+    for name in class_names(data, engine):
+        usage.classes.setdefault(name, where)
+
+
+def is_binary_resource(path: Path) -> bool:
+    """Godot also saves binary resources as .material, .mesh, .theme, .anim and others."""
+    with path.open("rb") as file:
+        return file.read(4) in (b"RSRC", b"RSCC")
 
 
 def scan_project(project: Path, engine: Engine, keep: list[str] | None = None) -> Usage:
@@ -307,10 +377,10 @@ def scan_project(project: Path, engine: Engine, keep: list[str] | None = None) -
             scan_script(path.read_text(encoding="utf-8"), where, engine, usage)
         elif suffix in (".tscn", ".tres"):
             scan_resource(path, where, engine, usage)
-        elif suffix in (".scn", ".res"):
+        elif suffix in (".scn", ".res") or is_binary_resource(path):
             scan_binary(path, where, engine, usage)
         if suffix in TEXT_SUFFIXES and COMPLEX_SCRIPT.search(path.read_text(encoding="utf-8", errors="ignore")):
-            usage.need("module_text_server_adv_enabled", f"{where} (right-to-left or complex script)")
+            usage.need("module_text_server_adv_enabled", f"{where} (Arabic, Hindi, Chinese or a similar script)")
 
     text = config.read_text(encoding="utf-8")
     locales = re.findall(r'locale/translations=PackedStringArray\((.*?)\)', text)
@@ -318,6 +388,17 @@ def scan_project(project: Path, engine: Engine, keep: list[str] | None = None) -
         usage.need("module_text_server_adv_enabled", "project.godot (translations)")
     if re.search(r"force_right_to_left_layout_direction=true", text):
         usage.need("module_text_server_adv_enabled", "project.godot (right-to-left layout)")
+
+    engine_name = setting(text, "3d/physics_engine")
+    usage.physics_3d = {"": ("godot_physics_3d",), "DEFAULT": ("godot_physics_3d",), "GodotPhysics3D": ("godot_physics_3d",),
+                        "Jolt Physics": ("jolt_physics",)}.get(engine_name, ("godot_physics_3d", "jolt_physics"))
+    usage.own_font = setting(text, "theme/custom_font") != ""
+    theme = project / setting(text, "theme/custom").removeprefix("res://")
+    if theme.is_file():
+        usage.own_font |= re.search(rb"\bdefault_font\b(?!_)", resource_bytes(theme) or b"") is not None
+    if usage.not_imported:
+        usage.warnings.append(f"Godot hasn't imported {usage.not_imported[0]} yet, so this assumes it contains everything a 3D scene can. "
+                              "Open the project in Godot once for a smaller engine.")
 
     for name in keep or []:
         if name in engine.classes:
@@ -327,6 +408,31 @@ def scan_project(project: Path, engine: Engine, keep: list[str] | None = None) -
         else:
             raise ScanError(f"--keep {name}: no engine class or module has that name.")
     return usage
+
+
+def add_parts(engine: Engine, usage: Usage, parts: dict[str, dict]) -> None:
+    """Keeps parts of parts.json that the project itself doesn't use, with their classes."""
+    chosen = {option for part in parts.values() for option in part.get("options", [])}
+    modules = {module for part in parts.values() for module in part.get("modules", [])}
+    # Most 3D physics nodes are 3D nodes too: without this, 3D alone would bring physics along.
+    others = {base for option in ("3D", "PHYSICS_2D", "PHYSICS_3D", "NAVIGATION_2D", "NAVIGATION_3D", "XR")
+              if option.lower() not in chosen for base in engine.option_classes[option]}
+    for name, part in parts.items():
+        why = f"--with {name}"
+        for module in part.get("modules", []):
+            usage.need(f"module_{module}_enabled", why)
+        bases = set()
+        for option in part.get("options", []):
+            if option.upper() in engine.option_classes:
+                bases.update(engine.option_classes[option.upper()])
+            elif option == "advanced_gui":
+                bases |= engine.advanced_gui
+            else:
+                usage.need(option, why)
+        for cls, info in engine.classes.items():
+            line = set(engine.ancestors(cls))
+            if (info.module in part.get("modules", []) or line & bases) and not line & others and (not info.module or info.module in modules):
+                usage.classes.setdefault(cls, why)
 
 
 @dataclass
@@ -382,7 +488,7 @@ def make_plan(engine: Engine, usage: Usage, trim_classes: bool = True) -> Plan:
     fancy = sorted(engine.advanced_gui & set(named))
     options["disable_advanced_gui"] = "no" if fancy else "yes"
     if fancy:
-        kept["advanced ui"] = f"{fancy[0]} in {named[fancy[0]]}"
+        kept["advanced_gui"] = f"{fancy[0]} in {named[fancy[0]]}"
 
     wanted = dict(usage.options)
     for name, where in named.items():
@@ -391,13 +497,20 @@ def make_plan(engine: Engine, usage: Usage, trim_classes: bool = True) -> Plan:
             wanted.setdefault(f"module_{module}_enabled", f"{name} in {where}")
         if name in CRYPTO:
             wanted.setdefault("module_mbedtls_enabled", f"{name} in {where}")
+        if name == "DPITexture":
+            wanted.setdefault("module_svg_enabled", f"{name} in {where}")
         if name in engine.icon_classes:
             wanted.setdefault("module_svg_enabled", f"icons of {name} in {where}")
+    text = sorted(engine.text_classes & set(named))
+    if text and not usage.own_font:
+        why = f"Godot's built-in font ({text[0]} in {named[text[0]]}); a font of your own in GUI > Theme > Custom Font replaces it"
+        wanted.setdefault("module_freetype_enabled", why)
+        wanted.setdefault("brotli", why)
     if options["disable_physics_2d"] == "no":
         wanted.setdefault("module_godot_physics_2d_enabled", kept["physics_2d"])
     if options["disable_physics_3d"] == "no":
-        wanted.setdefault("module_godot_physics_3d_enabled", kept["physics_3d"])
-        wanted.setdefault("module_jolt_physics_enabled", kept["physics_3d"])
+        for module in usage.physics_3d:
+            wanted.setdefault(f"module_{module}_enabled", kept["physics_3d"])
     for dimension in ("2d", "3d"):
         if options[f"disable_navigation_{dimension}"] == "no":
             wanted.setdefault(f"module_navigation_{dimension}_enabled", kept[f"navigation_{dimension}"])
@@ -410,9 +523,9 @@ def make_plan(engine: Engine, usage: Usage, trim_classes: bool = True) -> Plan:
                 wanted.setdefault(f"module_{need}_enabled", f"needed by {module}")
     if "module_zip_enabled" in wanted:
         wanted.setdefault("minizip", wanted["module_zip_enabled"])
-    wanted["module_gdscript_enabled"] = "the project's scripts"
+    wanted["module_gdscript_enabled"] = "always kept"
     advanced_text = "module_text_server_adv_enabled"
-    wanted.setdefault(advanced_text if advanced_text in wanted else "module_text_server_fb_enabled", "text")
+    wanted.setdefault(advanced_text if advanced_text in wanted else "module_text_server_fb_enabled", "always kept")
 
     for module in engine.modules:
         option = f"module_{module}_enabled"

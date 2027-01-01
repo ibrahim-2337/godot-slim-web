@@ -1,0 +1,150 @@
+# A form on the Actions page: tick the parts, or name a public game, and download the finished engine.
+name: Build an engine
+on:
+  workflow_dispatch:
+    inputs:
+      game:
+        description: "Public GitHub repo of a game, such as owner/name. Its parts are found for you. Empty: only the ticked parts"
+        type: string
+      folder:
+        description: "Folder of project.godot in that repo"
+        type: string
+        default: "."
+      keep:
+        description: "Classes the scan can't see, separated by spaces"
+        type: string
+      keys:
+        description: "Keys and clicks for the test, such as: Enter wait:1000 click:576,324"
+        type: string
+      smallest:
+        description: "Trade a little speed for size"
+        type: boolean
+        default: false
+      fonts:
+        description: "TrueType, OpenType and WOFF2 fonts, and Godot's built-in one"
+        type: boolean
+        default: true
+      languages:
+        description: "Arabic, Hebrew, Hindi, Thai, Chinese, Japanese and others that join letters, run right to left "
+        type: boolean
+        default: false
+      ui:
+        description: "RichTextLabel, TextEdit, Tree, OptionButton, menus, dialogs and other large UI nodes"
+        type: boolean
+        default: true
+      physics-2d:
+        description: "2D bodies, areas and rays"
+        type: boolean
+        default: false
+      navigation-2d:
+        description: "2D pathfinding"
+        type: boolean
+        default: false
+      tilemap:
+        description: "TileMapLayer and TileSet"
+        type: boolean
+        default: false
+      noise:
+        description: "FastNoiseLite and noise textures"
+        type: boolean
+        default: false
+      visual-shaders:
+        description: "shaders made in the visual editor"
+        type: boolean
+        default: false
+      mp3:
+        description: "MP3 sound"
+        type: boolean
+        default: false
+      extras:
+        description: "JPEG loading, interactive music, JavaScriptBridge.eval and Godot's deprecated functions"
+        type: boolean
+        default: false
+      3d:
+        description: "3D scenes, lights and materials"
+        type: boolean
+        default: false
+      physics-3d:
+        description: "3D bodies, areas and rays, with both physics engines"
+        type: boolean
+        default: false
+      navigation-3d:
+        description: "3D pathfinding"
+        type: boolean
+        default: false
+      blocks-3d:
+        description: "GridMap and CSG shapes"
+        type: boolean
+        default: false
+      vram-textures:
+        description: "VRAM compressed textures, which Godot picks for most 3D games"
+        type: boolean
+        default: false
+      websocket:
+        description: "WebSocket connections"
+        type: boolean
+        default: false
+      multiplayer:
+        description: "RPCs and synchronized scenes over WebSocket"
+        type: boolean
+        default: false
+      encryption:
+        description: "Crypto, certificates and TLS settings"
+        type: boolean
+        default: false
+      basis-textures:
+        description: "Basis Universal textures"
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        if: inputs.game != ''
+        with:
+          repository: ${{ inputs.game }}
+          path: game
+          lfs: true
+          persist-credentials: false
+      - id: parts
+        env:
+          # A named game decides for itself, apart from parts that are off unless you tick them.
+          TICKED: >-
+            ${{ inputs['fonts'] && 'fonts,' || '' }}
+            ${{ inputs['languages'] && 'languages,' || '' }}
+            ${{ inputs['ui'] && 'ui,' || '' }}
+            ${{ inputs['physics-2d'] && 'physics-2d,' || '' }}
+            ${{ inputs['navigation-2d'] && 'navigation-2d,' || '' }}
+            ${{ inputs['tilemap'] && 'tilemap,' || '' }}
+            ${{ inputs['noise'] && 'noise,' || '' }}
+            ${{ inputs['visual-shaders'] && 'visual-shaders,' || '' }}
+            ${{ inputs['mp3'] && 'mp3,' || '' }}
+            ${{ inputs['extras'] && 'extras,' || '' }}
+            ${{ inputs['3d'] && '3d,' || '' }}
+            ${{ inputs['physics-3d'] && 'physics-3d,' || '' }}
+            ${{ inputs['navigation-3d'] && 'navigation-3d,' || '' }}
+            ${{ inputs['blocks-3d'] && 'blocks-3d,' || '' }}
+            ${{ inputs['vram-textures'] && 'vram-textures,' || '' }}
+            ${{ inputs['websocket'] && 'websocket,' || '' }}
+            ${{ inputs['multiplayer'] && 'multiplayer,' || '' }}
+            ${{ inputs['encryption'] && 'encryption,' || '' }}
+            ${{ inputs['basis-textures'] && 'basis-textures,' || '' }}
+          GAME: ${{ inputs.game }}
+        run: |
+          parts=$(tr -d ' \n' <<< "$TICKED")
+          if [ -n "$GAME" ]; then parts=$(sed -E 's/(^|,)(fonts|ui),/\1/g; s/(^|,)(fonts|ui),/\1/g' <<< "$parts"); fi
+          echo "list=${parts%,}" >> "$GITHUB_OUTPUT"
+      - uses: ./
+        with:
+          project: ${{ inputs.game != '' && format('game/{0}', inputs.folder) || '' }}
+          with-parts: ${{ steps.parts.outputs.list }}
+          keep: ${{ inputs.keep }}
+          keys: ${{ inputs.keys }}
+          smallest: ${{ inputs.smallest }}

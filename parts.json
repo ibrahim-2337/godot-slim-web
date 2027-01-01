@@ -1,0 +1,31 @@
+{
+	"basics": {
+		"about": "GDScript, 2D drawing, simple UI, bitmap fonts, WebP and SVG pictures, WAV and Ogg sound",
+		"modules": ["gdscript", "ogg", "svg", "text_server_fb", "vorbis", "webp"]
+	},
+	"parts": {
+		"fonts": {"about": "TrueType, OpenType and WOFF2 fonts, and Godot's built-in one", "modules": ["freetype", "msdfgen"], "options": ["brotli"]},
+		"languages": {"about": "Arabic, Hebrew, Hindi, Thai, Chinese, Japanese and others that join letters, run right to left or wrap without spaces", "needs": ["fonts"], "modules": ["text_server_adv"]},
+		"ui": {"about": "RichTextLabel, TextEdit, Tree, OptionButton, menus, dialogs and other large UI nodes", "options": ["advanced_gui"]},
+		"physics-2d": {"about": "2D bodies, areas and rays", "modules": ["godot_physics_2d"], "options": ["physics_2d"]},
+		"navigation-2d": {"about": "2D pathfinding", "modules": ["navigation_2d"], "options": ["navigation_2d"]},
+		"tilemap": {"about": "TileMapLayer and TileSet", "modules": ["tilemap"]},
+		"noise": {"about": "FastNoiseLite and noise textures", "modules": ["noise"]},
+		"visual-shaders": {"about": "shaders made in the visual editor", "modules": ["visual_shader"]},
+		"mp3": {"about": "MP3 sound", "modules": ["mp3"]},
+		"extras": {"about": "JPEG loading, interactive music, JavaScriptBridge.eval and Godot's deprecated functions", "modules": ["interactive_music", "jpg"], "options": ["deprecated", "javascript_eval"]},
+		"3d": {"about": "3D scenes, lights and materials", "options": ["3d"]},
+		"physics-3d": {"about": "3D bodies, areas and rays, with both physics engines", "needs": ["3d"], "modules": ["godot_physics_3d", "jolt_physics"], "options": ["physics_3d"]},
+		"navigation-3d": {"about": "3D pathfinding", "needs": ["3d"], "modules": ["navigation_3d"], "options": ["navigation_3d"]},
+		"blocks-3d": {"about": "GridMap and CSG shapes", "needs": ["physics-3d"], "modules": ["csg", "gridmap"]},
+		"vram-textures": {"about": "VRAM compressed textures, which Godot picks for most 3D games", "modules": ["astcenc", "bcdec", "etcpak"]},
+		"websocket": {"about": "WebSocket connections", "modules": ["websocket"]},
+		"multiplayer": {"about": "RPCs and synchronized scenes over WebSocket", "needs": ["websocket"], "modules": ["multiplayer"]},
+		"encryption": {"about": "Crypto, certificates and TLS settings", "modules": ["mbedtls"]},
+		"basis-textures": {"about": "Basis Universal textures", "modules": ["basis_universal"]}
+	},
+	"bundles": {
+		"2d": ["fonts", "ui", "physics-2d", "navigation-2d", "tilemap", "noise", "visual-shaders", "mp3", "extras"],
+		"3d-games": ["fonts", "ui", "physics-3d", "navigation-3d", "blocks-3d", "vram-textures", "noise", "visual-shaders", "mp3", "extras"]
+	}
+}

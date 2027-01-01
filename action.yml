@@ -1,0 +1,62 @@
+name: Godot slim web engine
+description: Builds the smallest Godot 4.8 web engine that still runs your game, and tests it against the official one.
+inputs:
+  project:
+    description: Folder with project.godot. Leave it empty to build just the basics and the parts in `with-parts`.
+    default: ""
+  with-parts:
+    description: Parts to join to the engine, such as "physics-2d,languages". The names are in parts.json.
+    default: ""
+  keep:
+    description: Classes or modules the scan can't see, separated by spaces.
+    default: ""
+  smallest:
+    description: Trade a little speed for size (true or false).
+    default: "false"
+  keys:
+    description: Keys and clicks for the test, such as "Enter wait:1000 click:576,324".
+    default: ""
+  until:
+    description: The test fails unless the game prints this text.
+    default: ""
+outputs:
+  template:
+    description: Path of the finished export template.
+    value: ${{ steps.build.outputs.template }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: "3.14"
+    - uses: actions/cache@v6
+      with:
+        path: ~/godot-web-build/dl
+        key: godot-slim-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/slim.py', github.action_path)) }}
+    - uses: actions/cache@v6
+      with:
+        path: ~/godot-web-build/cache
+        key: godot-slim-objects-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}
+        restore-keys: godot-slim-objects-${{ runner.os }}-${{ runner.arch }}-
+    - uses: actions/cache@v6
+      if: inputs.project != ''
+      with:
+        path: ~/godot-test
+        key: godot-slim-godot-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/ci/get_godot.sh', github.action_path)) }}
+    - id: build
+      shell: bash
+      env:
+        # Passed as variables, so nothing typed into a form can run as a command.
+        PROJECT: ${{ inputs.project }}
+        PARTS: ${{ inputs.with-parts }}
+        KEEP: ${{ inputs.keep }}
+        SMALLEST: ${{ inputs.smallest }}
+        KEYS: ${{ inputs.keys }}
+        UNTIL: ${{ inputs.until }}
+        TOOL: ${{ github.action_path }}
+      run: bash "$TOOL/ci/build.sh"
+    - uses: actions/upload-artifact@v7
+      if: always() && steps.build.outputs.folder != ''
+      with:
+        name: slim-engine
+        path: ${{ steps.build.outputs.folder }}

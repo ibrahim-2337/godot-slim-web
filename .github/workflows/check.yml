@@ -1,0 +1,27 @@
+# Runs on every change: the scanner's tests, then a demo that uses 24 engine features, built and played on a clean Linux machine.
+name: Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -q && sudo apt-get install -qy ffmpeg
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: python3 slim.py setup
+      - run: python3 tests/make_demo.py demo
+      - uses: ./
+        with:
+          project: demo
+          until: "DEMO 24/24"
+      - run: python3 -m unittest discover tests

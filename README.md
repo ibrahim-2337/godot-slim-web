@@ -22,15 +22,52 @@ Frame rate and time per frame stayed the same in every test. The gain is the dow
 Get it from the [releases](../../releases). Don't unzip it.
 
 - **`2d_web_release.zip`** fits most 2D games: physics, navigation, tile maps, any font, every UI node, MP3 and Ogg.
-- **`tiny_web_release.zip`** is for games with bitmap fonts and no physics or tile maps.
+- **`tiny_web_release.zip`** is for games without physics, tile maps, or UI nodes such as `RichTextLabel`, `Tree` and `OptionButton`. It can't load TrueType fonts or draw Godot's built-in one, so set a bitmap font under Project Settings > GUI > Theme > Custom Font.
 
 In Godot 4.8, open Project > Export > Web, turn off Thread Support and Extensions Support, and set Custom Template > Release to the zip. Export without debug.
 
-Neither has 3D, XR, WebSocket, WebRTC, multiplayer, VRAM compressed textures, or right-to-left and complex scripts. `HTTPRequest` works. If you need any of those, build your own.
+Neither has 3D, XR, WebSocket, WebRTC, multiplayer, VRAM compressed textures, or languages such as Arabic, Hindi, Chinese and Japanese. `HTTPRequest` works. If you need any of those, build your own.
+
+## Build one on GitHub, without installing anything
+
+1. Fork this repo and open its **Actions** tab.
+2. Choose **Build an engine**, then **Run workflow**.
+3. Tick the parts you want. Or type the name of a public game repo, and its parts are found for you and the result is tested.
+4. When the run is done, download `slim-engine` from its page and unzip it once. `slim_web_release.zip` inside is the template.
+
+For a game in a repo of its own, private ones included, add a step to your workflow:
+
+```yaml
+- uses: ibrahim-2337/godot-slim-web@main
+  with:
+    project: .
+    keys: Enter wait:1000 ArrowRight
+```
+
+## Pick the parts yourself
+
+The basics are always in: GDScript, 2D drawing, simple UI, bitmap fonts, WebP and SVG pictures, WAV and Ogg sound. Everything else is a part you can add. List as many as you like and they are built into one engine:
+
+```bash
+python3 slim.py parts                                   # every part, and what it adds
+python3 slim.py parts physics-2d languages              # the size of a mix, before you build it
+python3 slim.py build --with physics-2d,languages       # the basics and those parts
+python3 slim.py build path/to/project --with languages  # what the game uses now, and one more part
+```
+
+@PARTS@
+
+`2d` is a bundle: a short name for the nine parts in the ready-made template. You can mix it with others, as in `--with 2d,languages`. Your own bundles go in `parts.json`.
+
+**Languages.** English, Spanish, Russian, Greek, Turkish, Vietnamese, Korean and others that put spaces between words need no extra part. Arabic, Hebrew, Hindi, Thai, Chinese, Japanese and similar ones share a single part, because Godot has no switch for just one of them. What does differ per language is the font, and that is a file in your game, not in the engine.
+
+**Why parts are joined when you build.** Godot can also load engine pieces while a game starts, but its template for that is larger before you add anything: 10.42 MB instead of 9.52 MB.
 
 ## Build one for your game
 
-You need Python 3.12 or newer, Node.js, about 3 GB of disk space, and a Mac or Linux (WSL on Windows).
+You need Python 3.14 (or 3.12 and newer with `pip install zstandard`), Node.js, about 3 GB of disk space for the tools and up to 6 GB for the build cache, and a Mac or Linux (WSL on Windows).
+
+Open the project in Godot once before you build. The tool then reads what your imported 3D files contain instead of assuming the worst.
 
 ```bash
 python3 slim.py setup                     # downloads the build tools once, about 340 MB
@@ -51,14 +88,15 @@ Kept, and the first place that needs it:
 
 Useful options:
 
-- `build --install` copies the template into your project and sets it in the Web export preset.
+- `install path/to/project` copies the template into your project and sets it in the Web export preset.
 - `build --keep NAME` keeps a class or module the scan can't see. Repeat it for more.
+- `build --keep text_server_adv` spaces letters exactly like the official engine. Without it, some move by up to a pixel, unless the game needs that part anyway for right-to-left or complex scripts.
 - `build --smallest` shaves off a few more percent (4% on the puzzle game, with no slowdown measured there).
 - `build --all-classes` only drops whole parts and keeps every single node type.
-- `test --keys Enter wait:1000 ArrowRight KeyD` presses keys while it plays.
+- `test --keys Enter wait:1000 KeyD click:576,324` presses keys and clicks while it plays. `--size 390x844` tests a phone-sized page.
 - `test --until "ALL DONE"` waits until your game prints that, for games that can play themselves.
 
-`test` needs Godot 4.8, its official export templates and Chrome. It works on a copy, so your project stays as it is. An error only counts if the official engine doesn't show it too.
+`test` needs Godot 4.8, its official export templates and Chrome. It works on a copy, so your project stays as it is. It fails if the slim engine shows an error the official one doesn't, plays no sound where the official one does, or misses a line you gave with `--until`. If only the pictures differ it asks you to look at them. Games with moving parts never look exactly the same twice, so it plays the official engine twice to see how much is normal.
 
 ## How it decides
 
@@ -76,6 +114,10 @@ It can't see class names your game puts together while running, or data it downl
 - Tested on an Apple silicon Mac with Chrome. Linux should work and is untested, as are Safari, Firefox and phones.
 - 3D games: only a small physics demo has been tested, which came to 4.28 MB.
 
+## Using it with an AI agent
+
+`AGENTS.md` has the steps an agent should follow to slim a game and check the result. Point your agent at this folder and name your project.
+
 ## Working on it
 
 ```bash
@@ -83,7 +125,7 @@ python3 -m unittest discover tests        # the scanner's tests, a few seconds
 python3 tests/make_demo.py demo           # writes the 24-feature demo, needs ffmpeg (--3d for the 3D one)
 ```
 
-`presets/` holds the ready-made selections. `build --preset NAME` builds one.
+`parts.json` holds the basics, the parts and the bundles. `tests/measure_costs.py` measures what each part adds and has to run again for a new Godot version.
 
 ## Similar projects
 

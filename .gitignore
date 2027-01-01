@@ -3,3 +3,6 @@ slim_test/
 *_web_release.zip
 .DS_Store
 dist/
+*.zip
+*_web_release.log
+slim.log
