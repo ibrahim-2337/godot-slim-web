@@ -1,27 +1,39 @@
-# Runs on every change: the scanner's tests, then a demo that uses 24 engine features, built and played on a clean Linux machine.
+# Runs on every change: the scanner's tests, then three demos, each built and played on a clean Linux machine in two browsers.
 name: Check
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "**.svg"]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: 2d, options: "", until: "DEMO 24/24"}
+          - {name: threads, options: "--threads", until: "DEMO 25/25"}
+          - {name: 3d, options: "--3d", until: "DEMO 5/5"}
+    name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: sudo apt-get update -q && sudo apt-get install -qy ffmpeg
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
       - run: python3 slim.py setup
-      - run: python3 tests/make_demo.py demo
+      - run: python3 -m unittest discover tests
+      - run: sudo apt-get update -q && sudo apt-get install -qy ffmpeg
+      - run: python3 tests/make_demo.py demo ${{ matrix.options }}
       - uses: ./
         with:
           project: demo
-          until: "DEMO 24/24"
-      - run: python3 -m unittest discover tests
+          until: ${{ matrix.until }}
+          browsers: google-chrome firefox
+          name: slim-engine-${{ matrix.name }}

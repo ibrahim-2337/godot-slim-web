@@ -226,6 +226,10 @@ func _ready() -> void:
 	check("http request", answer[1] == 200)
 
 	check("navigation", await find_path())
+	if OS.has_feature("threads"):
+		var worker: Thread = Thread.new()
+		worker.start(func() -> int: return 42)
+		check("thread", worker.wait_to_finish() == 42)
 	print("DEMO %d/%d" % [passed, total])
 
 
@@ -340,8 +344,9 @@ func _ready() -> void:
 def main() -> None:
     out = Path(sys.argv[1])
     solid = "--3d" in sys.argv
+    preset = PRESET.replace("thread_support=false", "thread_support=true") if "--threads" in sys.argv else PRESET
     out.mkdir(parents=True)
-    for name, text in (("project.godot", PROJECT), ("export_presets.cfg", PRESET), ("main.tscn", SCENE_3D if solid else SCENE), ("main.gd", SCRIPT_3D if solid else SCRIPT)):
+    for name, text in (("project.godot", PROJECT), ("export_presets.cfg", preset), ("main.tscn", SCENE_3D if solid else SCENE), ("main.gd", SCRIPT_3D if solid else SCRIPT)):
         (out / name).write_text(text, encoding="utf-8")
     if not solid:
         shutil.copy(slim.engine_source() / "thirdparty/fonts/Inter_Regular.woff2", out / "font.woff2")

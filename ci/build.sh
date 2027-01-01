@@ -29,13 +29,18 @@ section "Your engine" "$out/build.txt"
 
 if [ -n "${PROJECT:-}" ]; then
   read -ra keys <<< "${KEYS:-}"
-  result=0
-  slim test "$PROJECT" --template "$template" --pictures "$out/pictures" --until "${UNTIL:-}" --keys "${keys[@]}" 2>&1 | tee "$out/test.txt" || result=$?
-  section "Test against the official engine" "$out/test.txt"
-  if [ "$result" = 2 ]; then
-    echo "::warning::No new errors, but the pictures differ. Compare them in the slim-engine download."
-  elif [ "$result" != 0 ]; then
-    echo "::error::The test failed. The engine is in the download anyway, with the details."
-    exit "$result"
-  fi
+  worst=0
+  for browser in ${BROWSERS:-google-chrome}; do
+    result=0
+    slim test "$PROJECT" --template "$template" --browser "$browser" --pictures "$out/pictures/$browser" --until "${UNTIL:-}" --keys "${keys[@]}" 2>&1 \
+      | tee "$out/test_$browser.txt" || result=$?
+    section "Test against the official engine, in $browser" "$out/test_$browser.txt"
+    if [ "$result" = 2 ]; then
+      echo "::warning::No new errors in $browser, but the pictures differ. Compare them in the slim-engine download."
+    elif [ "$result" != 0 ]; then
+      echo "::error::The test in $browser failed. The engine is in the download anyway, with the details."
+      worst=$result
+    fi
+  done
+  exit "$worst"
 fi

@@ -16,9 +16,15 @@ inputs:
   keys:
     description: Keys and clicks for the test, such as "Enter wait:1000 click:576,324".
     default: ""
+  browsers:
+    description: Browsers to test in, separated by spaces.
+    default: google-chrome
   until:
     description: The test fails unless the game prints this text.
     default: ""
+  name:
+    description: Name of the download.
+    default: slim-engine
 outputs:
   template:
     description: Path of the finished export template.
@@ -53,10 +59,11 @@ runs:
         SMALLEST: ${{ inputs.smallest }}
         KEYS: ${{ inputs.keys }}
         UNTIL: ${{ inputs.until }}
+        BROWSERS: ${{ inputs.browsers }}
         TOOL: ${{ github.action_path }}
       run: bash "$TOOL/ci/build.sh"
     - uses: actions/upload-artifact@v7
       if: always() && steps.build.outputs.folder != ''
       with:
-        name: slim-engine
+        name: ${{ inputs.name }}
         path: ${{ steps.build.outputs.folder }}

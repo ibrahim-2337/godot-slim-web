@@ -85,6 +85,17 @@ const wait = ms => new Promise(done => setTimeout(done, ms));
       await wait(120);
       continue;
     }
+    if (step.startsWith('tap:')) {
+      const [clientX, clientY] = step.slice(4).split(',').map(Number), canvas = game.document.querySelector('canvas');
+      if (!game.Touch) throw new Error('this browser has no touch input');
+      const finger = new game.Touch({identifier: 1, target: canvas, clientX, clientY});
+      for (const [type, touches] of [['touchstart', [finger]], ['touchend', []]]) {
+        canvas.dispatchEvent(new game.TouchEvent(type, {touches, targetTouches: touches, changedTouches: [finger], bubbles: true, cancelable: true}));
+        await wait(80);
+      }
+      await wait(120);
+      continue;
+    }
     const key = step.startsWith('Key') ? step.slice(3).toLowerCase() : step;
     for (const type of ['keydown', 'keyup']) {
       game.document.querySelector('canvas').dispatchEvent(new game.KeyboardEvent(type, {code: step, key, bubbles: true}));
@@ -110,11 +121,34 @@ class TestError(Exception):
     pass
 
 
-def find_chrome(given: str | None) -> str:
+def find_browser(given: str | None) -> str:
     for candidate in ([given] if given else CHROME_PATHS):
         if path := shutil.which(candidate):
             return path
-    raise TestError("Chrome not found. Pass its path with --chrome.")
+    raise TestError(f"{given or 'Chrome'} not found. Pass the path of Chrome or Firefox with --browser.")
+
+
+FIREFOX_SETTINGS = """user_pref("media.autoplay.default", 0);
+user_pref("media.autoplay.blocking_policy", 0);
+user_pref("dom.w3c_touch_events.enabled", 1);
+user_pref("webgl.force-enabled", true);
+user_pref("browser.shell.checkDefaultBrowser", false);
+user_pref("datareporting.policy.dataSubmissionEnabled", false);
+user_pref("browser.aboutwelcome.enabled", false);
+user_pref("privacy.resistFingerprinting", false);
+"""
+
+
+def browser_command(browser: str, profile: str, size: tuple[int, int], url: str) -> list[str]:
+    """Starts Firefox or a Chrome-like browser without a window, with a fresh profile."""
+    width, height = max(size[0], 500), size[1] + 100
+    if "firefox" in Path(browser).name.lower():
+        (Path(profile) / "user.js").write_text(FIREFOX_SETTINGS)
+        return [browser, "--headless", "--no-remote", "--profile", profile, "--width", str(width), "--height", str(height), url]
+    return [browser, "--headless=new", f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
+            "--disable-background-networking", "--mute-audio", "--autoplay-policy=no-user-gesture-required",
+            "--enable-unsafe-swiftshader",  # draws without a graphics card, as on a build server
+            f"--window-size={width},{height}", "--remote-debugging-port=0", url]
 
 
 def run_page(folder: Path, chrome: str, steps: list[str], seconds: float, until: str, size: tuple[int, int]) -> dict:
@@ -159,10 +193,7 @@ def run_page(folder: Path, chrome: str, steps: list[str], seconds: float, until:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
         browser = subprocess.Popen(
-            [chrome, "--headless=new", f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
-             "--disable-background-networking", "--mute-audio", "--enable-unsafe-swiftshader",  # draws without a graphics card, as on a build server
-             "--autoplay-policy=no-user-gesture-required",
-             f"--window-size={max(size[0], 500)},{size[1] + 100}", "--remote-debugging-port=0", f"http://127.0.0.1:{server.server_port}/slim-test"],
+            browser_command(chrome, profile, size, f"http://127.0.0.1:{server.server_port}/slim-test"),
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             limit = 90 + seconds + (900 if until else 0) + sum(int(s[5:]) / 1000 if s.startswith("wait:") else 0.3 for s in steps)
@@ -252,7 +283,7 @@ def difference(one: str, other: str) -> float:
 def compare(project: Path, template: Path, pictures: Path, godot: str, chrome: str | None, steps: list[str], seconds: float, until: str,
             size: tuple[int, int] = (1152, 648)) -> int:
     """0 if the slim engine passes, 1 if it fails, 2 if only the pictures differ and someone has to look."""
-    browser = find_chrome(chrome)
+    browser = find_browser(chrome)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
         # The project itself stays untouched.
         copy = Path(temp) / "project"

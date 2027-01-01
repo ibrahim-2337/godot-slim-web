@@ -127,7 +127,7 @@ Useful options:
 - `build --keep text_server_adv` spaces letters exactly like the official engine. Without it, some move by up to a pixel, unless the game needs that part anyway for right-to-left or complex scripts.
 - `build --smallest` shaves off a few more percent (4% in one test game, with no slowdown measured).
 - `build --all-classes` only drops whole parts and keeps every single node type.
-- `test --keys Enter wait:1000 KeyD click:576,324` presses keys and clicks while it plays. `--size 390x844` tests a phone-sized page.
+- `test --keys Enter wait:1000 KeyD click:576,324` presses keys and clicks while it plays. `tap:195,420` is a finger, and `--size 390x844` a phone-sized page. `--browser PATH` uses Firefox instead of Chrome.
 - `test --until "ALL DONE"` waits until your game prints that, for games that can play themselves.
 
 `test` needs Godot 4.8, its official export templates and Chrome. It works on a copy, so your project stays as it is. It fails if the slim engine shows an error the official one doesn't, plays no sound where the official one does, or misses a line you gave with `--until`. If only the pictures differ it asks you to look at them. Games with moving parts never look exactly the same twice, so it plays the official engine twice to see how much is normal.
