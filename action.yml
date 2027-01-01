@@ -32,7 +32,7 @@ runs:
     - uses: actions/cache@v6
       with:
         path: ~/godot-web-build/dl
-        key: godot-slim-tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/slim.py', github.action_path)) }}
+        key: godot-slim-tools-${{ runner.os }}-${{ runner.arch }}-4.8-stable
     - uses: actions/cache@v6
       with:
         path: ~/godot-web-build/cache
@@ -42,7 +42,7 @@ runs:
       if: inputs.project != ''
       with:
         path: ~/godot-test
-        key: godot-slim-godot-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/ci/get_godot.sh', github.action_path)) }}
+        key: godot-slim-godot-${{ runner.os }}-${{ runner.arch }}-4.8-stable
     - id: build
       shell: bash
       env:
