@@ -1,26 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 306" width="760" height="306" role="img" aria-labelledby="t d" font-family="system-ui,-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <title id="t">Engine download size in MB, compressed with gzip</title>
-<desc id="d">Official template: 9.52 MB; Ready-made 2d: 6.12 MB; Built for the 24-feature demo: 5.13 MB; Built for a small 3D demo: 4.28 MB; Ready-made tiny: 4.27 MB; Built for a puzzle game: 3.78 MB</desc>
+<desc id="d">Official engine: 9.52 MB; Pixelorama: 6.02 MB; Open RPG: 5.56 MB; Outpost Assault: 4.64 MB; Tactical RPG (3D): 4.60 MB; City Builder (3D): 4.21 MB</desc>
 <style>.bg{fill:#fff}.ink{fill:#191919}.soft{fill:#666}.base{stroke:#c8c8c8}.slim{fill:#257de0}.stock{fill:#9a9a9a}@media (prefers-color-scheme:dark){.bg{fill:#191919}.ink{fill:#efefef}.soft{fill:#9c9c9c}.base{stroke:#4a4a4a}.slim{fill:#338ced}.stock{fill:#7a7a7a}}</style>
 <rect class="bg" width="760" height="306" rx="8"/>
 <text class="ink" x="20" y="28" font-size="16" font-weight="600">What a player downloads for the engine</text>
 <text class="soft" x="20" y="47" font-size="12.5">MB with gzip, Godot 4.8 web</text>
-<text class="ink" x="208" y="82.5" font-size="13" text-anchor="end">Official template</text>
+<text class="ink" x="208" y="82.5" font-size="13" text-anchor="end">Official engine</text>
 <path class="stock" d="M220 68h449.2a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-449.2z"/>
 <text class="ink" x="681.2" y="82.5" font-size="13" font-weight="600">9.52</text>
-<text class="ink" x="208" y="120.5" font-size="13" text-anchor="end">Ready-made 2d</text>
-<path class="slim" d="M220 106h287.3a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-287.3z"/>
-<text class="ink" x="519.3" y="120.5" font-size="13" font-weight="600">6.12</text>
-<text class="ink" x="208" y="158.5" font-size="13" text-anchor="end">Built for the 24-feature demo</text>
-<path class="slim" d="M220 144h240.2a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-240.2z"/>
-<text class="ink" x="472.2" y="158.5" font-size="13" font-weight="600">5.13</text>
-<text class="ink" x="208" y="196.5" font-size="13" text-anchor="end">Built for a small 3D demo</text>
-<path class="slim" d="M220 182h199.7a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-199.7z"/>
-<text class="ink" x="431.7" y="196.5" font-size="13" font-weight="600">4.28</text>
-<text class="ink" x="208" y="234.5" font-size="13" text-anchor="end">Ready-made tiny</text>
-<path class="slim" d="M220 220h199.3a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-199.3z"/>
-<text class="ink" x="431.3" y="234.5" font-size="13" font-weight="600">4.27</text>
-<text class="ink" x="208" y="272.5" font-size="13" text-anchor="end">Built for a puzzle game</text>
-<path class="slim" d="M220 258h175.9a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-175.9z"/>
-<text class="ink" x="407.9" y="272.5" font-size="13" font-weight="600">3.78</text>
+<text class="ink" x="208" y="120.5" font-size="13" text-anchor="end">Pixelorama</text>
+<path class="slim" d="M220 106h282.6a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-282.6z"/>
+<text class="ink" x="514.6" y="120.5" font-size="13" font-weight="600">6.02</text>
+<text class="ink" x="208" y="158.5" font-size="13" text-anchor="end">Open RPG</text>
+<path class="slim" d="M220 144h260.7a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-260.7z"/>
+<text class="ink" x="492.7" y="158.5" font-size="13" font-weight="600">5.56</text>
+<text class="ink" x="208" y="196.5" font-size="13" text-anchor="end">Outpost Assault</text>
+<path class="slim" d="M220 182h216.9a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-216.9z"/>
+<text class="ink" x="448.9" y="196.5" font-size="13" font-weight="600">4.64</text>
+<text class="ink" x="208" y="234.5" font-size="13" text-anchor="end">Tactical RPG (3D)</text>
+<path class="slim" d="M220 220h215.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-215.0z"/>
+<text class="ink" x="447.0" y="234.5" font-size="13" font-weight="600">4.60</text>
+<text class="ink" x="208" y="272.5" font-size="13" text-anchor="end">City Builder (3D)</text>
+<path class="slim" d="M220 258h196.4a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-196.4z"/>
+<text class="ink" x="428.4" y="272.5" font-size="13" font-weight="600">4.21</text>
 <line class="base" x1="220" x2="220" y1="62" y2="286"/></svg>

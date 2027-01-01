@@ -1,38 +1,47 @@
 # godot-slim-web
 
-Builds the smallest Godot 4.8 web engine that still runs your game.
+Makes Godot 4.8 web games start sooner by shrinking the engine they download.
 
-A Godot web game ships the whole engine, even the parts it never touches. This tool reads your project, works out which parts it uses, compiles unmodified Godot source with only those, and then plays your game on both engines to check that nothing broke.
+A Godot web game ships the whole engine, 9.52 MB with gzip, even the parts it never touches. This tool reads your project, works out which parts it uses, compiles unmodified Godot source with only those, and plays your game on both engines to check that nothing broke.
 
-![Engine download size of the official template and five slim ones](sizes.svg)
+![Engine download size for five open-source projects](sizes.svg)
 
-| Engine | Download (gzip) | Uncompressed | Checked with |
+| Project | Engine, gzip | Smaller by | Tested as far as |
 |---|---|---|---|
-| Official 4.8 template | 9.52 MB | 32.0 MB | |
-| Ready-made `2d` | 6.12 MB | 21.2 MB | a demo with 24 engine features |
-| Ready-made `tiny` | 4.27 MB | 15.0 MB | a puzzle game with bitmap fonts |
-| Built for the 24-feature demo | 5.13 MB | 17.5 MB | that demo |
-| Built for a small 3D demo | 4.28 MB | 15.3 MB | that demo |
-| Built for the puzzle game | 3.78 MB | 13.2 MB | all 37 levels, played by a script |
+| Official engine | 9.52 MB | | |
+| [City Builder](https://github.com/KenneyNL/Starter-Kit-City-Builder) (3D) | 4.21 MB | 56% | placing roads |
+| [Tactical RPG](https://github.com/ramaureirac/godot-tactical-rpg) (3D) | 4.60 MB | 52% | the first battle map |
+| [Outpost Assault](https://github.com/quiver-dev/tower-defense-godot4) | 4.64 MB | 51% | the first wave |
+| [Open RPG](https://github.com/gdquest-demos/godot-open-rpg) | 5.56 MB | 42% | the intro and walking around |
+| [Pixelorama](https://github.com/Orama-Interactive/Pixelorama) (drawing app) | 6.02 MB | 37% | drawing and menus |
 
-Frame rate and time per frame stayed the same in every test. The gain is the download.
+None showed a new error, and all looked the same as on the official engine. Frame rates stayed the same: the gain is the download. A game that is mostly art and music gains less overall, because its own files don't shrink.
 
-## Use a ready-made template
+**Three ways to use it**, from least to most work:
 
-Get it from the [releases](../../releases). Don't unzip it.
+1. [Download a ready-made engine](#use-a-ready-made-engine). Nothing to install.
+2. [Build one on GitHub](#build-one-on-github-without-installing-anything) for your game, or from the parts you tick.
+3. [Build one on your own computer](#build-one-for-your-game).
 
-- **`2d_web_release.zip`** fits most 2D games: physics, navigation, tile maps, any font, every UI node, MP3 and Ogg.
-- **`tiny_web_release.zip`** is for games without physics, tile maps, or UI nodes such as `RichTextLabel`, `Tree` and `OptionButton`. It can't load TrueType fonts or draw Godot's built-in one, so set a bitmap font under Project Settings > GUI > Theme > Custom Font.
+## Use a ready-made engine
+
+Get one from the [releases](../../releases). Don't unzip it.
+
+| File | Engine, gzip | For |
+|---|---|---|
+| `2d_web_release.zip` | 6.12 MB | most 2D games: physics, navigation, tile maps, any font, every UI node, MP3 and Ogg |
+| `3d_web_release.zip` | @READY3D@ | most 3D games: both physics engines, navigation, GridMap, CSG, compressed textures, any font, every UI node |
+| `tiny_web_release.zip` | 4.27 MB | 2D games without physics, tile maps or large UI nodes such as `RichTextLabel` and `OptionButton`, drawn with a bitmap font |
 
 In Godot 4.8, open Project > Export > Web, turn off Thread Support and Extensions Support, and set Custom Template > Release to the zip. Export without debug.
 
-Neither has 3D, XR, WebSocket, WebRTC, multiplayer, VRAM compressed textures, or languages such as Arabic, Hindi, Chinese and Japanese. `HTTPRequest` works. If you need any of those, build your own.
+None of them has XR, WebSocket, WebRTC, multiplayer, or languages such as Arabic, Hindi, Chinese and Japanese. `HTTPRequest` works. The tiny one can't draw Godot's built-in font, so set a bitmap font under Project Settings > GUI > Theme > Custom Font. If you need something that is missing, build your own.
 
 ## Build one on GitHub, without installing anything
 
 1. Fork this repo and open its **Actions** tab.
 2. Choose **Build an engine**, then **Run workflow**.
-3. Tick the parts you want. Or type the name of a public game repo, and its parts are found for you and the result is tested.
+3. Tick the parts you want, or start from a ready-made set and add to it. Or type the name of a public game repo, and its parts are found for you and the result is tested.
 4. When the run is done, download `slim-engine` from its page and unzip it once. `slim_web_release.zip` inside is the template.
 
 For a game in a repo of its own, private ones included, add a step to your workflow:
@@ -57,7 +66,7 @@ python3 slim.py build path/to/project --with languages  # what the game uses now
 
 @PARTS@
 
-`2d` is a bundle: a short name for the nine parts in the ready-made template. You can mix it with others, as in `--with 2d,languages`. Your own bundles go in `parts.json`.
+`2d` and `3d-games` are bundles: short names for the parts in the ready-made engines. You can mix them with others, as in `--with 2d,languages`. Your own bundles go in `parts.json`.
 
 **Languages.** English, Spanish, Russian, Greek, Turkish, Vietnamese, Korean and others that put spaces between words need no extra part. Arabic, Hebrew, Hindi, Thai, Chinese, Japanese and similar ones share a single part, because Godot has no switch for just one of them. What does differ per language is the font, and that is a file in your game, not in the engine.
 
@@ -72,18 +81,18 @@ Open the project in Godot once before you build. The tool then reads what your i
 ```bash
 python3 slim.py setup                     # downloads the build tools once, about 340 MB
 python3 slim.py scan  path/to/project     # shows what it would keep, and why
-python3 slim.py build path/to/project     # about 5 minutes on an 8-core Mac
+python3 slim.py build path/to/project     # 3 to 15 minutes
 python3 slim.py test  path/to/project     # plays the game on both engines and compares
 ```
 
 `scan` names the first place that needs each part, so you can see what one node costs you:
 
 ```
-Kept, and the first place that needs it:
-  brotli                 font.woff2.import
-  mp3                    tone.mp3.import
-  noise                  FastNoiseLite in main.gd:62
-  tilemap                TileMapLayer in main.gd:23
+Kept, what it adds to the download where measured, and the first place that needs it:
+  physics_2d          0.32 MB   CollisionObject2D in entities/enemies/enemy.gd:2
+  freetype            0.25 MB   assets/fonts/akashi.ttf.import
+  navigation_2d       0.11 MB   NavigationAgent2D in entities/enemies/enemy.gd:16
+  tilemap             0.10 MB   TileSet in scenes/maps/assets/tilesets/field.tres:1
 ```
 
 Useful options:
@@ -109,10 +118,10 @@ It can't see class names your game puts together while running, or data it downl
 
 ## Limits
 
-- Godot 4.8 stable only. An engine only runs games exported with the same version.
-- GDScript games only: no C# and no GDExtension.
-- Tested on an Apple silicon Mac with Chrome. Linux should work and is untested, as are Safari, Firefox and phones.
-- 3D games: only a small physics demo has been tested, which came to 4.28 MB.
+- Godot 4.8 stable only. An engine only runs games exported with the same version, so every new Godot version needs a new release of this tool.
+- GDScript only: no C# and no GDExtension.
+- Tested in Chrome on a Mac and on Linux, and in Safari's engine on a Mac. Firefox, phones and threaded exports are untested.
+- The tests cover the first minutes of each project. Play your own game through before you ship it.
 
 ## Using it with an AI agent
 

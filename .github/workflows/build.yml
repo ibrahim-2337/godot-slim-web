@@ -20,6 +20,11 @@ on:
         description: "Trade a little speed for size"
         type: boolean
         default: false
+      set:
+        description: "Start from a ready-made set and add the parts you tick"
+        type: choice
+        default: none
+        options: [none, 2d, 3d-games]
       fonts:
         description: "TrueType, OpenType and WOFF2 fonts, and Godot's built-in one"
         type: boolean
@@ -33,7 +38,7 @@ on:
         type: boolean
         default: true
       physics-2d:
-        description: "2D bodies, areas and rays"
+        description: "2D bodies, areas and rays, and on-screen touch buttons"
         type: boolean
         default: false
       navigation-2d:
@@ -117,6 +122,7 @@ jobs:
         env:
           # A named game decides for itself, apart from parts that are off unless you tick them.
           TICKED: >-
+            ${{ inputs.set != 'none' && format('{0},', inputs.set) || '' }}
             ${{ inputs['fonts'] && 'fonts,' || '' }}
             ${{ inputs['languages'] && 'languages,' || '' }}
             ${{ inputs['ui'] && 'ui,' || '' }}

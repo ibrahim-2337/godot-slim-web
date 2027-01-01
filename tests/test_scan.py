@@ -236,6 +236,7 @@ class ToolTest(unittest.TestCase):
         for name in slim.part_list()["parts"]:
             self.assertIn(f"\n      {name}:\n", form)
             self.assertIn(f"inputs['{name}'] && '{name},'", form)
+        self.assertIn(f"options: [none, {', '.join(slim.part_list()['bundles'])}]", form)
         self.assertLessEqual(len(re.findall(r"^      [\w-]+:\n        description:", form, re.M)), 25)  # GitHub's limit
 
     def test_parts_join(self) -> None:

@@ -7,7 +7,7 @@
 		"fonts": {"about": "TrueType, OpenType and WOFF2 fonts, and Godot's built-in one", "modules": ["freetype", "msdfgen"], "options": ["brotli"]},
 		"languages": {"about": "Arabic, Hebrew, Hindi, Thai, Chinese, Japanese and others that join letters, run right to left or wrap without spaces", "needs": ["fonts"], "modules": ["text_server_adv"]},
 		"ui": {"about": "RichTextLabel, TextEdit, Tree, OptionButton, menus, dialogs and other large UI nodes", "options": ["advanced_gui"]},
-		"physics-2d": {"about": "2D bodies, areas and rays", "modules": ["godot_physics_2d"], "options": ["physics_2d"]},
+		"physics-2d": {"about": "2D bodies, areas and rays, and on-screen touch buttons", "modules": ["godot_physics_2d"], "options": ["physics_2d"]},
 		"navigation-2d": {"about": "2D pathfinding", "modules": ["navigation_2d"], "options": ["navigation_2d"]},
 		"tilemap": {"about": "TileMapLayer and TileSet", "modules": ["tilemap"]},
 		"noise": {"about": "FastNoiseLite and noise textures", "modules": ["noise"]},
@@ -26,6 +26,6 @@
 	},
 	"bundles": {
 		"2d": ["fonts", "ui", "physics-2d", "navigation-2d", "tilemap", "noise", "visual-shaders", "mp3", "extras"],
-		"3d-games": ["fonts", "ui", "physics-3d", "navigation-3d", "blocks-3d", "vram-textures", "noise", "visual-shaders", "mp3", "extras"]
+		"3d-games": ["fonts", "ui", "physics-2d", "physics-3d", "navigation-3d", "blocks-3d", "vram-textures", "noise", "visual-shaders", "mp3", "extras"]
 	}
 }
