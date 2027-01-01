@@ -57,7 +57,7 @@ When the tool isn't sure whether the game needs something, it keeps it. The read
 You need a Mac or Linux (WSL on Windows), Node.js, Python 3.14 (or 3.12 and newer with `pip install zstandard`), and up to 9 GB of disk space. Open your project in Godot once first, so its files are imported.
 
 ```bash
-python3 slim.py setup                     # once: downloads the build tools, about 340 MB
+python3 slim.py setup   path/to/project   # once: downloads the build tools, about 340 MB
 python3 slim.py scan    path/to/project   # shows what it would keep, and why
 python3 slim.py build   path/to/project   # 3 to 15 minutes
 python3 slim.py test    path/to/project   # plays the game on both engines and compares

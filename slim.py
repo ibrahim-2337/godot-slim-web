@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the smallest Godot web engine that still runs your game.
 
-  slim.py setup              download the build tools (about 340 MB, once)
+  slim.py setup [PROJECT]    download the build tools for its Godot version (about 340 MB, once)
   slim.py scan  PROJECT      show which engine parts a project uses, and why
   slim.py parts [NAME ...]   list the parts you can pick yourself, and what they add
   slim.py build PROJECT      build a web export template with only those parts
@@ -365,7 +365,8 @@ def test(args: argparse.Namespace) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("setup")
+    commands.add_parser("setup", help="download the build tools for the project's Godot version, else the newest") \
+        .add_argument("project", type=Path, nargs="?")
     for name in ("scan", "build"):
         command = commands.add_parser(name)
         command.add_argument("project", type=Path, nargs="?")
