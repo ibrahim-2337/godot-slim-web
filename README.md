@@ -27,17 +27,17 @@ None showed a new error, and all looked the same as on the official engine. Fram
 
 Get one from the [releases](../../releases). Don't unzip it.
 
-| File | Engine, gzip | For |
-|---|---|---|
-| `2d_web_release.zip` | 6.12 MB | most 2D games: physics, navigation, tile maps, any font, every UI node, MP3 and Ogg |
-| `3d_web_release.zip` | 7.31 MB | most 3D games: both physics engines, navigation, GridMap, CSG, compressed textures, any font, every UI node |
-| `tiny_web_release.zip` | 4.33 MB | 2D games without physics, tile maps or large UI nodes such as `RichTextLabel` and `OptionButton`, drawn with a bitmap font |
+| File | 4.8, gzip | 4.7, gzip | For |
+|---|---|---|---|
+| `2d_web_release.zip` | 6.12 MB | 6.69 MB | most 2D games: physics, navigation, tile maps, any font, every UI node, MP3 and Ogg |
+| `3d_web_release.zip` | 7.31 MB | 8.02 MB | most 3D games: both physics engines, navigation, GridMap, CSG, compressed textures, any font, every UI node |
+| `tiny_web_release.zip` | 4.33 MB | none yet | 2D games without physics, tile maps or large UI nodes such as `RichTextLabel` and `OptionButton`, drawn with a bitmap font |
 
 Pick the release for your Godot version: an engine for 4.8 can't run a game exported with 4.7. In Godot, open Project > Export > Web, turn off Thread Support and Extensions Support, and set Custom Template > Release to the zip. Export without debug.
 
 None of them has XR, WebSocket, WebRTC, multiplayer, or languages such as Arabic, Hindi, Chinese and Japanese. `HTTPRequest` works. The tiny one can't draw Godot's built-in font, so set a bitmap font under Project Settings > GUI > Theme > Custom Font. Some letters can sit up to a pixel off from the official engine. If you need something that is missing, build your own.
 
-The sizes here are with gzip. Most hosts compress files when they send them; if yours doesn't, players download the full 15 to 25 MB instead of 32 MB.
+The official engine is 9.52 MB for 4.8 and 10.05 MB for 4.7. All sizes here are with gzip. Most hosts compress files when they send them; if yours doesn't, players download the full 15 to 33 MB instead of 32 to 40 MB.
 
 ## Build one on GitHub, without installing anything
 

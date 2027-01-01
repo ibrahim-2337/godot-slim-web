@@ -27,6 +27,12 @@ if [ -n "${PROJECT:-}" ]; then
 fi
 
 slim setup "${release[@]}"
+
+# Joining the 4.7 engine with every 3D part takes 12 GB of memory. GitHub's smaller machines have 11, swap space included, and kill the job.
+if [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && [ "$(awk '/MemTotal/ {print int($2 / 1e6)}' /proc/meminfo)" -lt 14 ]; then
+  sudo fallocate -l 5G /slim_swap && sudo chmod 600 /slim_swap && sudo mkswap /slim_swap > /dev/null && sudo swapon /slim_swap \
+    || echo "No extra swap space on this machine."
+fi
 slim build "${options[@]}" 2>&1 | tee "$out/build.txt"
 cp "$TOOL/GODOT_LICENSE.txt" "$TOOL/GODOT_COPYRIGHT.txt" "$out/"
 echo "template=$template" >> "$GITHUB_OUTPUT"
