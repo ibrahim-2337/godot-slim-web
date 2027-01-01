@@ -429,6 +429,9 @@ def add_parts(engine: Engine, usage: Usage, parts: dict[str, dict]) -> None:
                 bases |= engine.advanced_gui
             else:
                 usage.need(option, why)
+        for cls in part.get("classes", []):  # in a module in one Godot version and in the core in another
+            if cls in engine.classes:
+                usage.classes.setdefault(cls, why)
         for cls, info in engine.classes.items():
             line = set(engine.ancestors(cls))
             if (info.module in part.get("modules", []) or line & bases) and not line & others and (not info.module or info.module in modules):
@@ -480,10 +483,11 @@ def make_plan(engine: Engine, usage: Usage, trim_classes: bool = True) -> Plan:
 
     options: dict[str, str] = {}
     for option in ("2D", "3D", "PHYSICS_2D", "PHYSICS_3D", "NAVIGATION_2D", "NAVIGATION_3D", "XR"):
-        options[f"disable_{option.lower()}"] = "no" if used(option) else "yes"
+        if option in engine.option_classes:  # 4.7 can't leave out 2D
+            options[f"disable_{option.lower()}"] = "no" if used(option) else "yes"
     if options["disable_xr"] == "no" or options["disable_physics_3d"] == "no" or options["disable_navigation_3d"] == "no":
         options["disable_3d"] = "no"
-    if options["disable_3d"] == "yes":
+    if options["disable_3d"] == "yes" and "disable_2d" in options:
         options["disable_2d"] = "no"  # a game with neither draws its UI with the 2D part
     fancy = sorted(engine.advanced_gui & set(named))
     options["disable_advanced_gui"] = "no" if fancy else "yes"

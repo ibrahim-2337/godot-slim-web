@@ -260,10 +260,12 @@ func find_path() -> bool:
 	var region: NavigationRegion2D = NavigationRegion2D.new()
 	region.navigation_polygon = ground
 	add_child(region)
-	for i: int in 5:
-		await get_tree().physics_frame
 	var map: RID = get_world_2d().navigation_map
-	return NavigationServer2D.map_get_path(map, Vector2(10, 10), Vector2(190, 190), true).size() >= 2
+	for i: int in 300:  # the map is built on another thread if there is one
+		await get_tree().physics_frame
+		if NavigationServer2D.map_get_path(map, Vector2(10, 10), Vector2(190, 190), true).size() >= 2:
+			return true
+	return false
 '''
 
 SCENE_3D = """[gd_scene format=3]
@@ -344,6 +346,8 @@ func _ready() -> void:
 def main() -> None:
     out = Path(sys.argv[1])
     solid = "--3d" in sys.argv
+    if "--godot" in sys.argv:
+        slim.choose_version(sys.argv[sys.argv.index("--godot") + 1])
     preset = PRESET.replace("thread_support=false", "thread_support=true") if "--threads" in sys.argv else PRESET
     out.mkdir(parents=True)
     for name, text in (("project.godot", PROJECT), ("export_presets.cfg", preset), ("main.tscn", SCENE_3D if solid else SCENE), ("main.gd", SCRIPT_3D if solid else SCRIPT)):

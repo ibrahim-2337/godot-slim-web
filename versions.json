@@ -1,0 +1,32 @@
+{
+	"4.8": {
+		"name": "4.8-stable",
+		"source": "c2686fa37cee39830d25424722d9d17a2c942e062efab5792cc0faeae43303d4",
+		"editor": "df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893",
+		"templates": "b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78",
+		"emscripten": "6.0.12",
+		"emscripten_build": "6e9f6885cb17a3d6c8fd488a5cff730f50aba61d",
+		"compilers": {
+			"Darwin arm64": "8e91c0eca2b8728aa2babb32b805318eaf5e8d6652c6535163d0ea467a6d907c",
+			"Darwin x86_64": "2a36ac0619ad5e065d8b520c62ca8228ddf18aaf9624d4e1959b06fc4b9ebfab",
+			"Linux x86_64": "7b073a102b07eca5a0fe344037681e53162639f3540432456874c0446a5e8fa7",
+			"Linux aarch64": "207b288eef73de3aeb3e5e492b76e3e395d049eee9f6c96bfc4396ba275a9bac"
+		},
+		"official_gzip": 9519873
+	},
+	"4.7": {
+		"name": "4.7.2-stable",
+		"source": "a18ce0ccec3ecc40b0dd6c4f5132ca934e9fb7c2979717940ff32aee1eb35481",
+		"editor": "cadd3204e728a35d3f13adb7fd0d7902636b79f6b95c40c265eb73b6c35329e4",
+		"templates": "f298490b8d44d934be425a5a65a51bf15f422428b229a06a6e11d9ffea248011",
+		"emscripten": "4.0.11",
+		"emscripten_build": "7033fec38817ec01909b044ea0193ddd5057255c",
+		"compilers": {
+			"Darwin arm64": "09554371e3941306d047d67618532e5366ba6c9b5bda1a504a917bfbabc5d414",
+			"Darwin x86_64": "4169811f9682f54ae5c9d0662d0a4dd4318abab5d3d0473fa54007f515a8cdea",
+			"Linux x86_64": "f38e70b53be587e7c757f375b3452e259c70130d4b40db3213c95b7ae321f5d7",
+			"Linux aarch64": "42020e4db200ac366a3e91ac2fccc04ee0ffc090cd2d5986c892b27f39172bb9"
+		},
+		"official_gzip": 0
+	}
+}

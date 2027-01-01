@@ -16,6 +16,9 @@ import scan
 import slim
 import webtest
 
+if "--godot" in sys.argv:  # python3 tests/test_scan.py --godot 4.7
+    slim.choose_version(sys.argv.pop(sys.argv.index("--godot") + 1))
+    sys.argv.remove("--godot")
 ENGINE = scan.Engine(slim.engine_source())
 FONT = 'importer="font_data_dynamic"\ntype="FontFile"\n'
 
@@ -32,11 +35,11 @@ class ScanTest(unittest.TestCase):
 
     def assertOn(self, plan: scan.Plan, *modules: str) -> None:
         for name in modules:
-            self.assertEqual(plan.options[f"module_{name}_enabled"], "yes", name)
+            self.assertEqual(plan.options.get(f"module_{name}_enabled", "yes"), "yes", name)
 
     def assertOff(self, plan: scan.Plan, *modules: str) -> None:
         for name in modules:
-            self.assertEqual(plan.options[f"module_{name}_enabled"], "no", name)
+            self.assertEqual(plan.options.get(f"module_{name}_enabled", "no"), "no", name)
 
     def assertRegistered(self, plan: scan.Plan, name: str, expected: bool = True) -> None:
         dropped = set(ENGINE.ancestors(name)) & set(plan.disabled_classes)
@@ -45,7 +48,7 @@ class ScanTest(unittest.TestCase):
     def test_empty_project_drops_everything(self) -> None:
         plan = self.plan({"a.gd": "extends Node\n"})
         self.assertTrue(all(v == "yes" for k, v in plan.options.items() if k.startswith("disable_") and k != "disable_2d"))
-        self.assertEqual(plan.options["disable_2d"], "no")
+        self.assertEqual(plan.options.get("disable_2d", "no"), "no")
         self.assertOff(plan, "freetype", "tilemap", "mp3", "websocket", "svg", "webp", "godot_physics_2d")
         self.assertOn(plan, "gdscript", "text_server_fb")
         self.assertRegistered(plan, "Sprite2D", False)
@@ -69,7 +72,7 @@ class ScanTest(unittest.TestCase):
     def test_physics_from_a_scene(self) -> None:
         plan = self.plan({"a.tscn": '[gd_scene format=3]\n\n[node name="P" type="CharacterBody2D"]\n'})
         self.assertEqual(plan.options["disable_physics_2d"], "no")
-        self.assertEqual(plan.options["disable_2d"], "no")
+        self.assertEqual(plan.options.get("disable_2d", "no"), "no")
         self.assertOn(plan, "godot_physics_2d")
         self.assertOff(plan, "navigation_2d")
         self.assertRegistered(plan, "CollisionObject2D")
@@ -185,6 +188,7 @@ class ScanTest(unittest.TestCase):
         self.assertRegistered(plan(), "CharacterBody2D", False)
         self.assertRegistered(plan("physics-2d"), "CharacterBody2D")
         self.assertRegistered(plan("tilemap"), "TileMapLayer")
+        self.assertRegistered(plan("extras"), "RegEx")
         self.assertRegistered(plan("ui"), "RichTextLabel")
         self.assertEqual(plan("3d").options["disable_physics_3d"], "yes")
         self.assertRegistered(plan("3d"), "MeshInstance3D")
@@ -207,7 +211,7 @@ class ScanTest(unittest.TestCase):
 
     def test_3d_scene_drops_2d(self) -> None:
         plan = self.plan({"a.tscn": '[gd_scene format=3]\n\n[node name="B" type="RigidBody3D"]\n'})
-        self.assertEqual((plan.options["disable_2d"], plan.options["disable_3d"], plan.options["disable_physics_2d"]), ("yes", "no", "yes"))
+        self.assertEqual((plan.options.get("disable_2d", "yes"), plan.options["disable_3d"], plan.options["disable_physics_2d"]), ("yes", "no", "yes"))
         self.assertOn(plan, "godot_physics_3d")
 
     def test_keep(self) -> None:
@@ -227,7 +231,7 @@ class ToolTest(unittest.TestCase):
     def test_parts_match_this_godot(self) -> None:
         known = slim.part_list()
         for piece in [known["basics"], *known["parts"].values()]:
-            self.assertLessEqual(set(piece.get("modules", [])), set(ENGINE.modules))
+            self.assertLessEqual(set(piece.get("modules", [])), set(ENGINE.modules) | {"regex", "tilemap"})  # one version each
         self.assertGreater(slim.part_costs()["basics"], 1_000_000)
         self.assertGreater(slim.part_cost("fonts", slim.part_costs()), 100_000)
 
@@ -245,6 +249,17 @@ class ToolTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             Path(folder, "project.godot").touch()
             self.assertNotEqual(scan.make_plan(ENGINE, scan.scan_project(Path(folder), ENGINE)).options.get("deprecated"), "no")
+
+    def test_version_comes_from_the_project(self) -> None:
+        before = slim.release
+        with tempfile.TemporaryDirectory() as folder:
+            for features, expected in (('"4.7", "GL Compatibility"', "4.7.2-stable"), ('"4.8"', "4.8-stable")):
+                Path(folder, "project.godot").write_text(f"[application]\n\nconfig/features=PackedStringArray({features})\n")
+                slim.choose_version(None, Path(folder))
+                self.assertEqual(slim.release.name, expected)
+            slim.choose_version("4.7", Path(folder))
+            self.assertEqual(slim.release.name, "4.7.2-stable")
+        slim.release = before
 
     def test_parts_join(self) -> None:
         alone = slim.plan_from_parts(ENGINE, {}).options

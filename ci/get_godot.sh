@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
-# Puts Godot and its web export templates in ~/godot-test, for the test on a build server.
+# Puts Godot and its web export templates in ~/godot-test/VERSION, for the test on a build server.
+# Usage: get_godot.sh VERSION EDITOR_SHA256 TEMPLATES_SHA256   (what `slim.py version` prints)
 set -euo pipefail
-version=4.8-stable
+version=$1
 base="https://github.com/godotengine/godot/releases/download/$version"
-folder="$HOME/godot-test"
+folder="$HOME/godot-test/$version"
 templates="$HOME/.local/share/godot/export_templates/${version/-/.}"
 if [ ! -x "$folder/godot" ]; then
   work=$(mktemp -d)
   curl -sSfL -o "$work/godot.zip" "$base/Godot_v${version}_linux.x86_64.zip"
   curl -sSfL -o "$work/templates.tpz" "$base/Godot_v${version}_export_templates.tpz"
   sha256sum --check --quiet <<SUMS
-df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  $work/godot.zip
-b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78  $work/templates.tpz
+$2  $work/godot.zip
+$3  $work/templates.tpz
 SUMS
   mkdir -p "$folder"
   unzip -q -j "$work/templates.tpz" "templates/web*.zip" templates/version.txt -d "$folder/templates"

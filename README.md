@@ -1,6 +1,6 @@
 # godot-slim-web
 
-Makes Godot 4.8 web games start sooner by shrinking the engine they download.
+Makes Godot 4.8 and 4.7 web games start sooner by shrinking the engine they download.
 
 A Godot web game ships the whole engine, 9.52 MB with gzip, even the parts it never touches. This tool reads your project, works out which parts it uses, compiles unmodified Godot source with only those, and plays your game on both engines to check that nothing broke.
 
@@ -33,7 +33,7 @@ Get one from the [releases](../../releases). Don't unzip it.
 | `3d_web_release.zip` | 7.31 MB | most 3D games: both physics engines, navigation, GridMap, CSG, compressed textures, any font, every UI node |
 | `tiny_web_release.zip` | 4.33 MB | 2D games without physics, tile maps or large UI nodes such as `RichTextLabel` and `OptionButton`, drawn with a bitmap font |
 
-In Godot 4.8, open Project > Export > Web, turn off Thread Support and Extensions Support, and set Custom Template > Release to the zip. Export without debug.
+Pick the release for your Godot version: an engine for 4.8 can't run a game exported with 4.7. In Godot, open Project > Export > Web, turn off Thread Support and Extensions Support, and set Custom Template > Release to the zip. Export without debug.
 
 None of them has XR, WebSocket, WebRTC, multiplayer, or languages such as Arabic, Hindi, Chinese and Japanese. `HTTPRequest` works. The tiny one can't draw Godot's built-in font, so set a bitmap font under Project Settings > GUI > Theme > Custom Font. Some letters can sit up to a pixel off from the official engine. If you need something that is missing, build your own.
 
@@ -130,7 +130,9 @@ Useful options:
 - `test --keys Enter wait:1000 KeyD click:576,324` presses keys and clicks while it plays. `tap:195,420` is a finger, and `--size 390x844` a phone-sized page. `--browser PATH` uses Firefox instead of Chrome.
 - `test --until "ALL DONE"` waits until your game prints that, for games that can play themselves.
 
-`test` needs Godot 4.8, its official export templates and Chrome. It works on a copy, so your project stays as it is. It fails if the slim engine shows an error the official one doesn't, plays no sound where the official one does, or misses a line you gave with `--until`. If only the pictures differ it asks you to look at them. Games with moving parts never look exactly the same twice, so it plays the official engine twice to see how much is normal.
+The Godot version comes from your `project.godot`. To choose it yourself, add `--godot-version 4.7` to any command, `setup` included.
+
+`test` needs that Godot, its official export templates and Chrome or Firefox. It works on a copy, so your project stays as it is. It fails if the slim engine shows an error the official one doesn't, plays no sound where the official one does, or misses a line you gave with `--until`. If only the pictures differ it asks you to look at them. Games with moving parts never look exactly the same twice, so it plays the official engine twice to see how much is normal.
 
 ## How it decides
 
@@ -143,9 +145,9 @@ It can't see class names your game puts together while running, or data it downl
 
 ## Limits
 
-- Godot 4.8 stable only. An engine only runs games exported with the same version, so every new Godot version needs a new release of this tool.
+- Godot 4.8 and 4.7.2 only. An engine only runs games exported with the same version, so each new Godot version has to be added to `versions.json`, tested, and given its own release.
 - GDScript only: no C# and no GDExtension.
-- Tested in Chrome on a Mac and on Linux, and in Safari's engine on a Mac. Firefox, phones and threaded exports are untested.
+- Every change is tested in Chrome and Firefox on Linux, with a 2D, a 3D and a threaded demo on 4.8 and a 2D demo on 4.7. The five projects above were tested in Chrome on a Mac, and two of them in Safari's engine. Touch was tested at phone size, but not on a real phone.
 - The tests cover the first minutes of each project. Play your own game through before you ship it.
 
 ## Using it with an AI agent
@@ -155,11 +157,11 @@ It can't see class names your game puts together while running, or data it downl
 ## Working on it
 
 ```bash
-python3 -m unittest discover tests        # the scanner's tests, a few seconds
-python3 tests/make_demo.py demo           # writes the 24-feature demo, needs ffmpeg (--3d for the 3D one)
+python3 tests/test_scan.py                # the scanner's tests, a few seconds (--godot 4.7 for that version)
+python3 tests/make_demo.py demo           # writes the 24-feature demo, needs ffmpeg (--3d or --threads for the others)
 ```
 
-`parts.json` holds the basics, the parts and the bundles. `tests/measure_costs.py` measures what each part adds and has to run again for a new Godot version.
+`parts.json` holds the basics, the parts and the bundles. `tests/measure_costs.py` measures what each part adds. `versions.json` lists the Godot versions, with the checksum of every file `setup` downloads. To add one, copy an entry, fill in its values, and run the tests with it.
 
 ## Similar projects
 

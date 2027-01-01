@@ -12,7 +12,9 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -63,7 +65,7 @@ H.picture = () => {
 </script>""" % SMALL
 
 PAGE = """<!doctype html><title>slim test</title><body style="margin:0"><iframe id="g" width="%d" height="%d" style="border:0"></iframe><script>
-const steps = %s, seconds = %s, until = %s;
+const steps = %s, seconds = %s, until = %s, patience = %s;
 const wait = ms => new Promise(done => setTimeout(done, ms));
 (async () => {
   const frame = document.getElementById('g');
@@ -104,7 +106,7 @@ const wait = ms => new Promise(done => setTimeout(done, ms));
     await wait(120);
   }
   const waiting = performance.now();
-  while (until && !game.H.log.some(line => line.includes(until)) && performance.now() - waiting < 900000) await wait(200);
+  while (until && result.started && !game.H.log.some(line => line.includes(until)) && performance.now() - waiting < patience * 1000) await wait(200);
   Object.assign(game.H, {frames: 0, busy: 0});
   const measured = performance.now();
   await wait(seconds * 1000);
@@ -144,14 +146,18 @@ def browser_command(browser: str, profile: str, size: tuple[int, int], url: str)
     width, height = max(size[0], 500), size[1] + 100
     if "firefox" in Path(browser).name.lower():
         (Path(profile) / "user.js").write_text(FIREFOX_SETTINGS)
-        return [browser, "--headless", "--no-remote", "--profile", profile, "--width", str(width), "--height", str(height), url]
+        command = [browser, "--no-remote", "--profile", profile, "--width", str(width), "--height", str(height), url]
+        if sys.platform == "linux" and shutil.which("xvfb-run"):
+            # Without a graphics card, Firefox only has WebGL on a screen, so this gives it one nobody sees.
+            return ["xvfb-run", "-a", "-s", f"-screen 0 {width + 100}x{height + 100}x24", *command]
+        return [command[0], "--headless", *command[1:]]
     return [browser, "--headless=new", f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
             "--disable-background-networking", "--mute-audio", "--autoplay-policy=no-user-gesture-required",
             "--enable-unsafe-swiftshader",  # draws without a graphics card, as on a build server
             f"--window-size={width},{height}", "--remote-debugging-port=0", url]
 
 
-def run_page(folder: Path, chrome: str, steps: list[str], seconds: float, until: str, size: tuple[int, int]) -> dict:
+def run_page(folder: Path, chrome: str, steps: list[str], seconds: float, until: str, size: tuple[int, int], patience: float) -> dict:
     """Plays one exported game in headless Chrome and returns what happened."""
     done = threading.Event()
     result: dict = {}
@@ -160,7 +166,7 @@ def run_page(folder: Path, chrome: str, steps: list[str], seconds: float, until:
         def do_GET(self) -> None:
             path = self.path.split("?")[0]
             if path == "/slim-test":
-                self.page(PAGE % (*size, json.dumps(steps), seconds, json.dumps(until)))
+                self.page(PAGE % (*size, json.dumps(steps), seconds, json.dumps(until), patience))
             elif path == "/index.html":
                 self.page((folder / "index.html").read_text(encoding="utf-8").replace("<head>", "<head>" + HOOK, 1))
             else:
@@ -191,16 +197,18 @@ def run_page(folder: Path, chrome: str, steps: list[str], seconds: float, until:
 
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=str(folder)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile, tempfile.TemporaryFile() as said:
         browser = subprocess.Popen(
             browser_command(chrome, profile, size, f"http://127.0.0.1:{server.server_port}/slim-test"),
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            stdout=said, stderr=said, start_new_session=True)
         try:
-            limit = 90 + seconds + (900 if until else 0) + sum(int(s[5:]) / 1000 if s.startswith("wait:") else 0.3 for s in steps)
+            limit = 120 + seconds + (patience if until else 0) + sum(int(s[5:]) / 1000 if s.startswith("wait:") else 0.3 for s in steps)
             if not done.wait(limit):
-                raise TestError(f"The game in {folder.name} gave no answer within {limit:.0f} seconds.")
+                said.seek(0)
+                raise TestError(f"The game on the {folder.name} engine gave no answer within {limit:.0f} seconds. The browser said:\n"
+                                + said.read().decode(errors="replace")[-1500:])
         finally:
-            browser.terminate()
+            os.killpg(browser.pid, signal.SIGTERM)  # with everything it started
             browser.wait()
             server.shutdown()
     return result
@@ -280,8 +288,17 @@ def difference(one: str, other: str) -> float:
     return 100 * sum(not close(a, i, b, i) and not (found_near(a, i, b) and found_near(b, i, a)) for i in range(width * height)) / (width * height)
 
 
+def check_official(result: dict, until: str) -> None:
+    """Stops at once if even the official engine doesn't get there, because then the comparison proves nothing."""
+    said = "\n".join((result["errors"] + result["log"])[-12:]) or "nothing"
+    if not result["started"]:
+        raise TestError(f"The game never drew anything on the official engine. It said:\n{said}")
+    if until and not any(until in line for line in result["log"]):
+        raise TestError(f'The official engine never printed "{until}" either. The last it said:\n{said}')
+
+
 def compare(project: Path, template: Path, pictures: Path, godot: str, chrome: str | None, steps: list[str], seconds: float, until: str,
-            size: tuple[int, int] = (1152, 648)) -> int:
+            size: tuple[int, int] = (1152, 648), patience: float = 900) -> int:
     """0 if the slim engine passes, 1 if it fails, 2 if only the pictures differ and someone has to look."""
     browser = find_browser(chrome)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
@@ -299,7 +316,9 @@ def compare(project: Path, template: Path, pictures: Path, godot: str, chrome: s
         # The official engine plays twice, to see how much two pictures of this game differ by themselves.
         for name in ("official", "slim", "official again"):
             out = Path(temp) / name.split()[0]
-            results[name] = run_page(out, browser, steps, seconds, until, size)
+            results[name] = run_page(out, browser, steps, seconds, until, size, patience)
+            if name == "official":
+                check_official(results[name], until)
             packed = {file.name: len(gzip.compress(file.read_bytes(), 9)) for file in out.iterdir() if file.is_file()}
             results[name]["wasm"] = f"{packed['index.wasm'] / 1e6:.2f} MB"
             results[name]["all"] = f"{sum(packed.values()) / 1e6:.2f} MB"

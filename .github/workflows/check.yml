@@ -17,6 +17,7 @@ jobs:
       matrix:
         include:
           - {name: 2d, options: "", until: "DEMO 24/24"}
+          - {name: godot-4.7, options: "", until: "DEMO 24/24", godot: "4.7"}
           - {name: threads, options: "--threads", until: "DEMO 25/25"}
           - {name: 3d, options: "--3d", until: "DEMO 5/5"}
     name: ${{ matrix.name }}
@@ -27,13 +28,17 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - run: python3 slim.py setup
-      - run: python3 -m unittest discover tests
-      - run: sudo apt-get update -q && sudo apt-get install -qy ffmpeg
-      - run: python3 tests/make_demo.py demo ${{ matrix.options }}
+      - run: python3 slim.py setup --godot-version ${{ matrix.godot || '4.8' }}
+      - run: python3 tests/test_scan.py --godot ${{ matrix.godot || '4.8' }}
+      - run: sudo apt-get update -q && sudo apt-get install -qy ffmpeg xvfb
+      - run: python3 tests/make_demo.py demo --godot ${{ matrix.godot || '4.8' }} ${{ matrix.options }}
       - uses: ./
         with:
           project: demo
           until: ${{ matrix.until }}
+          godot-version: ${{ matrix.godot || '4.8' }}
           browsers: google-chrome firefox
           name: slim-engine-${{ matrix.name }}
+      - name: Size of the official engine, for versions.json
+        run: |
+          python3 -c "import slim, pathlib; [print(p, slim.engine_size(p)) for p in pathlib.Path.home().glob('godot-test/*/templates/web_nothreads_release.zip')]"

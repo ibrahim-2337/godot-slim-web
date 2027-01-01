@@ -69,7 +69,7 @@ def main() -> None:
             slim.compile_engine(scan.Plan(reference | options, [], {}), False, jobs, False, template)
             sizes[piece] = slim.engine_size(template)[1]
         costs = {"basics": sizes.get("deprecated", sizes["reference"])} | {name: abs(sizes[name] - sizes[on]) for name, (_, on) in PIECES.items() if name in sizes}
-        COSTS.write_text(json.dumps({"godot": slim.GODOT_VERSION, "unit": "bytes, gzip -9", "costs": costs, "sizes": sizes}, indent="\t") + "\n")
+        COSTS.write_text(json.dumps({"godot": slim.release.name, "unit": "bytes, gzip -9", "costs": costs, "sizes": sizes}, indent="\t") + "\n")
         print(f"   {sizes[piece]} bytes, costs {costs.get(piece, 0)}", flush=True)
 
 
