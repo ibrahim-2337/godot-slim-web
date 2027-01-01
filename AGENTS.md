@@ -1,6 +1,6 @@
 # Instructions for AI agents
 
-`slim.py` builds a smaller Godot web engine (an export template) for one game, for the Godot versions in `versions.json`. Two jobs bring you here: slimming a game, or changing this tool. `README.md` explains the parts, the ready-made engines and the limits; `python3 slim.py COMMAND --help` lists every option.
+`slim.py` builds a smaller Godot web engine (an export template) for one game, for the Godot versions in `versions.json`. Two jobs bring you here: slimming a game, or changing this tool. `README.md` explains the ready-made engines and the limits, and `docs/parts.md` the parts; `python3 slim.py COMMAND --help` lists every option.
 
 ## Slim a game
 
@@ -27,5 +27,5 @@ Draw with lines, shapes and colours where that looks good. Any text node brings 
 - **When the scan is unsure, keep the part.** A wrong "used" costs kilobytes; a wrong "unused" breaks a game.
 - **Read facts about the engine from the Godot source**, as `scan.Engine` does, so they follow the version being built. Hard-code only what the source doesn't say, with the reason beside it.
 - **A game that breaks becomes a test** in `tests/test_scan.py`. Run `python3 tests/test_scan.py`, and again with `--godot 4.7` (each needs `setup` for that version), then `test` on a real project.
-- **A new Godot version** is an entry in `versions.json`, a line in `.github/workflows/check.yml` and a choice in `build.yml`. It is done when the tests pass with it and the Check run plays its demo. If it becomes the newest, `costs.json` (delete it and run `tests/measure_costs.py`, about an hour), the sizes in `README.md` and `sizes.svg` change too.
+- **A new Godot version** is an entry in `versions.json`, its demo and its tiny engine in `.github/workflows/check.yml`, and a choice in `build.yml`. It is done when the tests pass with it, the Check run plays both, and its release has all three ready-made engines: 2d, 3d and tiny. If it becomes the newest, `costs.json` (delete it and run `tests/measure_costs.py`, about an hour), the sizes in `README.md`, `docs/parts.md` and `sizes.svg` change too.
 - **Parts name modules and options, and classes too when a class moved between a module and the core**, as `TileMapLayer` did in 4.8: `classes` in `parts.json` keeps it in both.
