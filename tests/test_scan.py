@@ -239,6 +239,13 @@ class ToolTest(unittest.TestCase):
         self.assertIn(f"options: [none, {', '.join(slim.part_list()['bundles'])}]", form)
         self.assertLessEqual(len(re.findall(r"^      [\w-]+:\n        description:", form, re.M)), 25)  # GitHub's limit
 
+    def test_deprecated_features_always_stay(self) -> None:
+        # Without them a SpinBox silently loses its prefix, and scenes lose properties saved under older names.
+        self.assertEqual(slim.plan_from_parts(ENGINE, {}).options["deprecated"], "yes")
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "project.godot").touch()
+            self.assertNotEqual(scan.make_plan(ENGINE, scan.scan_project(Path(folder), ENGINE)).options.get("deprecated"), "no")
+
     def test_parts_join(self) -> None:
         alone = slim.plan_from_parts(ENGINE, {}).options
         self.assertEqual((alone["disable_physics_2d"], alone["module_freetype_enabled"], alone["brotli"]), ("yes", "no", "no"))

@@ -1,7 +1,8 @@
 {
 	"basics": {
 		"about": "GDScript, 2D drawing, simple UI, bitmap fonts, WebP and SVG pictures, WAV and Ogg sound",
-		"modules": ["gdscript", "ogg", "svg", "text_server_fb", "vorbis", "webp"]
+		"modules": ["gdscript", "ogg", "svg", "text_server_fb", "vorbis", "webp"],
+		"options": ["deprecated"]
 	},
 	"parts": {
 		"fonts": {"about": "TrueType, OpenType and WOFF2 fonts, and Godot's built-in one", "modules": ["freetype", "msdfgen"], "options": ["brotli"]},
@@ -13,7 +14,7 @@
 		"noise": {"about": "FastNoiseLite and noise textures", "modules": ["noise"]},
 		"visual-shaders": {"about": "shaders made in the visual editor", "modules": ["visual_shader"]},
 		"mp3": {"about": "MP3 sound", "modules": ["mp3"]},
-		"extras": {"about": "JPEG loading, interactive music, JavaScriptBridge.eval and Godot's deprecated functions", "modules": ["interactive_music", "jpg"], "options": ["deprecated", "javascript_eval"]},
+		"extras": {"about": "JPEG loading, interactive music and JavaScriptBridge.eval", "modules": ["interactive_music", "jpg"], "options": ["javascript_eval"]},
 		"3d": {"about": "3D scenes, lights and materials", "options": ["3d"]},
 		"physics-3d": {"about": "3D bodies, areas and rays, with both physics engines", "needs": ["3d"], "modules": ["godot_physics_3d", "jolt_physics"], "options": ["physics_3d"]},
 		"navigation-3d": {"about": "3D pathfinding", "needs": ["3d"], "modules": ["navigation_3d"], "options": ["navigation_3d"]},

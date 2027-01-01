@@ -62,7 +62,7 @@ on:
         type: boolean
         default: false
       extras:
-        description: "JPEG loading, interactive music, JavaScriptBridge.eval and Godot's deprecated functions"
+        description: "JPEG loading, interactive music and JavaScriptBridge.eval"
         type: boolean
         default: false
       3d:

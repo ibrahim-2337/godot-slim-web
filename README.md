@@ -30,12 +30,14 @@ Get one from the [releases](../../releases). Don't unzip it.
 | File | Engine, gzip | For |
 |---|---|---|
 | `2d_web_release.zip` | 6.12 MB | most 2D games: physics, navigation, tile maps, any font, every UI node, MP3 and Ogg |
-| `3d_web_release.zip` | @READY3D@ | most 3D games: both physics engines, navigation, GridMap, CSG, compressed textures, any font, every UI node |
-| `tiny_web_release.zip` | 4.27 MB | 2D games without physics, tile maps or large UI nodes such as `RichTextLabel` and `OptionButton`, drawn with a bitmap font |
+| `3d_web_release.zip` | 7.31 MB | most 3D games: both physics engines, navigation, GridMap, CSG, compressed textures, any font, every UI node |
+| `tiny_web_release.zip` | 4.33 MB | 2D games without physics, tile maps or large UI nodes such as `RichTextLabel` and `OptionButton`, drawn with a bitmap font |
 
 In Godot 4.8, open Project > Export > Web, turn off Thread Support and Extensions Support, and set Custom Template > Release to the zip. Export without debug.
 
-None of them has XR, WebSocket, WebRTC, multiplayer, or languages such as Arabic, Hindi, Chinese and Japanese. `HTTPRequest` works. The tiny one can't draw Godot's built-in font, so set a bitmap font under Project Settings > GUI > Theme > Custom Font. If you need something that is missing, build your own.
+None of them has XR, WebSocket, WebRTC, multiplayer, or languages such as Arabic, Hindi, Chinese and Japanese. `HTTPRequest` works. The tiny one can't draw Godot's built-in font, so set a bitmap font under Project Settings > GUI > Theme > Custom Font. Some letters can sit up to a pixel off from the official engine. If you need something that is missing, build your own.
+
+The sizes here are with gzip. Most hosts compress files when they send them; if yours doesn't, players download the full 15 to 25 MB instead of 32 MB.
 
 ## Build one on GitHub, without installing anything
 
@@ -64,7 +66,30 @@ python3 slim.py build --with physics-2d,languages       # the basics and those p
 python3 slim.py build path/to/project --with languages  # what the game uses now, and one more part
 ```
 
-@PARTS@
+| Part | Adds | What it is |
+|---|---|---|
+| always in | 4.33 MB | the basics |
+| `fonts` | 0.42 MB | TrueType, OpenType and WOFF2 fonts, and Godot's built-in one |
+| `languages` | 0.49 MB | Arabic, Hebrew, Hindi, Thai, Chinese, Japanese and others that join letters, run right to left or wrap without spaces (brings `fonts`) |
+| `ui` | 0.51 MB | RichTextLabel, TextEdit, Tree, OptionButton, menus, dialogs and other large UI nodes |
+| `physics-2d` | 0.32 MB | 2D bodies, areas and rays, and on-screen touch buttons |
+| `navigation-2d` | 0.11 MB | 2D pathfinding |
+| `tilemap` | 0.10 MB | TileMapLayer and TileSet |
+| `noise` | 0.03 MB | FastNoiseLite and noise textures |
+| `visual-shaders` | 0.16 MB | shaders made in the visual editor |
+| `mp3` | 0.02 MB | MP3 sound |
+| `extras` | 0.11 MB | JPEG loading, interactive music and JavaScriptBridge.eval |
+| `3d` | 0.42 MB | 3D scenes, lights and materials |
+| `physics-3d` | 0.76 MB | 3D bodies, areas and rays, with both physics engines (brings `3d`) |
+| `navigation-3d` | 0.12 MB | 3D pathfinding (brings `3d`) |
+| `blocks-3d` | 0.11 MB | GridMap and CSG shapes (brings `physics-3d`) |
+| `vram-textures` | 0.03 MB | VRAM compressed textures, which Godot picks for most 3D games |
+| `websocket` | 0.02 MB | WebSocket connections |
+| `multiplayer` | 0.06 MB | RPCs and synchronized scenes over WebSocket (brings `websocket`) |
+| `encryption` | 0.26 MB | Crypto, certificates and TLS settings |
+| `basis-textures` | 0.22 MB | Basis Universal textures |
+
+Parts share some code, so a mix can differ from the sum by about 0.1 MB.
 
 `2d` and `3d-games` are bundles: short names for the parts in the ready-made engines. You can mix them with others, as in `--with 2d,languages`. Your own bundles go in `parts.json`.
 
@@ -100,7 +125,7 @@ Useful options:
 - `install path/to/project` copies the template into your project and sets it in the Web export preset.
 - `build --keep NAME` keeps a class or module the scan can't see. Repeat it for more.
 - `build --keep text_server_adv` spaces letters exactly like the official engine. Without it, some move by up to a pixel, unless the game needs that part anyway for right-to-left or complex scripts.
-- `build --smallest` shaves off a few more percent (4% on the puzzle game, with no slowdown measured there).
+- `build --smallest` shaves off a few more percent (4% in one test game, with no slowdown measured).
 - `build --all-classes` only drops whole parts and keeps every single node type.
 - `test --keys Enter wait:1000 KeyD click:576,324` presses keys and clicks while it plays. `--size 390x844` tests a phone-sized page.
 - `test --until "ALL DONE"` waits until your game prints that, for games that can play themselves.
