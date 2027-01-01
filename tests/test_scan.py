@@ -106,7 +106,15 @@ class ScanTest(unittest.TestCase):
         self.assertOn(self.plan({"a.gd": "extends Node\nvar s := WebSocketPeer.new()\n"}), "websocket")
         self.assertOn(self.plan({"a.gd": "extends Node\nvar c := Crypto.new()\n"}), "mbedtls")
         self.assertOn(self.plan({"a.gd": "extends Node\nfunc f(b): Image.new().load_jpg_from_buffer(b)\n"}), "jpg")
-        self.assertEqual(self.plan({"a.gd": 'extends Node\nfunc f(): JavaScriptBridge.eval("1")\n'}).options["javascript_eval"], "yes")
+
+    def test_talking_to_the_web_page(self) -> None:
+        for line, kept in (
+            ('JavaScriptBridge.eval("1")', "yes"), ('JavaScriptBridge.get_interface("window").alert("hi")', "yes"),
+            ("var page = JavaScriptBridge", "yes"), ('Engine.get_singleton("JavaScriptBridge").eval("1")', "yes"),
+            ('JavaScriptBridge.download_buffer(data, "a.txt")', "no"), ("print(1)", "no"),
+        ):
+            with self.subTest(line):
+                self.assertEqual(self.plan({"a.gd": f"extends Node\nfunc f(data): {line}\n"}).options["javascript_eval"], kept)
 
     def test_imported_3d_scene(self) -> None:
         plan = self.plan({"m.glb.import": 'importer="scene"\ntype="PackedScene"\n'})

@@ -1,4 +1,5 @@
-# Runs on every change: the scanner's tests, then three demos, each built and played on a clean Linux machine in two browsers.
+# Runs on every change: the scanner's tests, then demos built for and played on a clean Linux machine in two browsers.
+# The tiny jobs build the ready-made tiny engine itself, which no scan has fitted to the demo.
 name: Check
 on:
   push:
@@ -42,3 +43,34 @@ jobs:
       - name: Size of the official engine, for versions.json
         run: |
           python3 -c "import slim, pathlib; [print(p, slim.engine_size(p)) for p in pathlib.Path.home().glob('godot-test/*/templates/web_nothreads_release.zip')]"
+  tiny:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        godot: ["4.8", "4.7"]
+    name: tiny-${{ matrix.godot }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: engine
+        uses: ./
+        with:
+          godot-version: ${{ matrix.godot }}
+          name: tiny-${{ matrix.godot }}
+      - run: sudo apt-get update -q && sudo apt-get install -qy ffmpeg xvfb
+      - name: Play the tiny demo on it
+        env:
+          GODOT: ${{ matrix.godot }}
+          TEMPLATE: ${{ steps.engine.outputs.template }}
+        run: |
+          read -r version editor templates <<< "$(python3 slim.py version --godot-version "$GODOT")"
+          bash ci/get_godot.sh "$version" "$editor" "$templates"
+          PATH="$HOME/godot-test/$version:$PATH"
+          python3 tests/make_demo.py demo --tiny --godot "$GODOT"
+          for browser in google-chrome firefox; do
+            python3 slim.py test demo --godot-version "$GODOT" --template "$TEMPLATE" --browser "$browser" --until "DEMO 15/15" --patience 300 --pictures "pictures/$browser" \
+              || [ $? = 2 ]  # 2: only the pictures differ, as particles do
+          done

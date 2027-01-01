@@ -214,7 +214,8 @@ def scan_script(source: str, where: str, engine: Engine, usage: Usage, first_lin
 
     if calls(r"@rpc\b|\brpc(?:_id)?\s*\(|\bmultiplayer\s*\."):
         usage.need("module_multiplayer_enabled", where)
-    if calls(r"\bJavaScriptBridge\s*\.\s*eval\b"):
+    # Godot's javascript_eval option is more than eval: without it, get_interface, create_callback and the rest quietly return nothing.
+    if calls(r"\bJavaScriptObject\b|\bJavaScriptBridge\b(?!\s*\.\s*(?:download_buffer|force_fs_sync|pwa_\w+)\b)") or "JavaScriptBridge" in strings:
         usage.need("javascript_eval", where)
     if calls(r"\bload_resource_pack\s*\("):
         usage.need("minizip", where)

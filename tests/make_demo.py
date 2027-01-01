@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Writes a small Godot project that uses many engine features and checks each one while running.
 
-Run: python3 tests/make_demo.py FOLDER [--3d], then: python3 slim.py test FOLDER --template TEMPLATE --until "DEMO "
+Run: python3 tests/make_demo.py FOLDER [--3d | --tiny], then: python3 slim.py test FOLDER --template TEMPLATE --until "DEMO "
+--tiny uses only what every engine has, to test the one built without a project or parts.
 Every feature prints "ok: name" or "MISSING: name", and the last line counts them.
 """
 import math
@@ -10,6 +11,7 @@ import struct
 import subprocess
 import sys
 import wave
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -221,7 +223,7 @@ func _ready() -> void:
 
 	var request: HTTPRequest = HTTPRequest.new()
 	add_child(request)
-	request.request(str(JavaScriptBridge.eval("location.origin")) + "/index.html")
+	request.request(str(JavaScriptBridge.get_interface("location").origin) + "/index.html")
 	var answer: Array = await request.request_completed
 	check("http request", answer[1] == 200)
 
@@ -343,24 +345,208 @@ func _ready() -> void:
 '''
 
 
+SCENE_TINY = """[gd_scene format=3]
+
+[ext_resource type="Script" path="res://main.gd" id="1"]
+[ext_resource type="Texture2D" path="res://dot.png" id="2"]
+[ext_resource type="Texture2D" path="res://ring.svg" id="3"]
+
+[sub_resource type="ParticleProcessMaterial" id="dust"]
+gravity = Vector3(0, 98, 0)
+
+[sub_resource type="Shader" id="tint"]
+code = "shader_type canvas_item;
+void fragment() { COLOR = vec4(0.2, 0.8, 1.0, 1.0); }"
+
+[sub_resource type="ShaderMaterial" id="paint"]
+shader = SubResource("tint")
+
+[sub_resource type="Animation" id="slide"]
+length = 0.3
+tracks/0/type = "value"
+tracks/0/path = NodePath("Dot:position")
+tracks/0/interp = 1
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [Vector2(0, 0), Vector2(100, 100)]
+}
+
+[sub_resource type="AnimationLibrary" id="library"]
+_data = {
+&"slide": SubResource("slide")
+}
+
+[node name="Main" type="Node2D"]
+script = ExtResource("1")
+
+[node name="Dot" type="Sprite2D" parent="."]
+texture = ExtResource("2")
+
+[node name="Ring" type="Sprite2D" parent="."]
+position = Vector2(300, 100)
+texture = ExtResource("3")
+
+[node name="Square" type="Polygon2D" parent="."]
+material = SubResource("paint")
+position = Vector2(400, 50)
+polygon = PackedVector2Array(0, 0, 100, 0, 100, 100, 0, 100)
+
+[node name="Line" type="Line2D" parent="."]
+points = PackedVector2Array(550, 50, 650, 150, 750, 50)
+
+[node name="Particles" type="GPUParticles2D" parent="."]
+position = Vector2(700, 250)
+process_material = SubResource("dust")
+texture = ExtResource("2")
+
+[node name="Lamp" type="PointLight2D" parent="."]
+position = Vector2(700, 300)
+texture = ExtResource("2")
+
+[node name="Player" type="AnimationPlayer" parent="."]
+libraries/ = SubResource("library")
+
+[node name="Menu" type="VBoxContainer" parent="."]
+offset_left = 40.0
+offset_top = 300.0
+offset_right = 340.0
+offset_bottom = 500.0
+
+[node name="Title" type="Label" parent="Menu"]
+text = "TINY"
+
+[node name="Go" type="Button" parent="Menu"]
+text = "TINT"
+
+[node name="Volume" type="HSlider" parent="Menu"]
+value = 30.0
+"""
+
+SCRIPT_TINY = '''extends Node2D
+
+const SOUNDS: Array[AudioStream] = [preload("res://tone.wav"), preload("res://tone.ogg")]
+
+var passed: int = 0
+var total: int = 0
+
+
+func check(feature: String, works: bool) -> void:
+	total += 1
+	if works:
+		passed += 1
+	print("%s: %s" % ["ok" if works else "MISSING", feature])
+
+
+func _ready() -> void:
+	$Player.play("slide")
+	await get_tree().create_timer(0.8).timeout
+	check("animation player", $Dot.position.is_equal_approx(Vector2(100, 100)))
+	check("particles", $Particles.emitting and $Particles.process_material is ParticleProcessMaterial)
+	check("light", $Lamp.is_visible_in_tree())
+	check("svg texture", $Ring.texture.get_width() == 64)
+
+	var font: Font = $Menu/Title.get_theme_font("font")
+	check("bitmap font", is_equal_approx(font.get_string_size("TINY", HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x, 72.0))
+	check("container", $Menu/Go.position.y >= $Menu/Title.size.y and $Menu/Go.size.x == 300.0)
+	var presses: Array[int] = []
+	$Menu/Go.pressed.connect(func() -> void: presses.append(1))
+	for down: bool in [true, false]:
+		var click: InputEventMouseButton = InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = down
+		click.position = $Menu/Go.get_global_rect().get_center()
+		get_viewport().push_input(click)
+	check("button", presses.size() == 1)
+
+	for sound: AudioStream in SOUNDS:
+		var player: AudioStreamPlayer = AudioStreamPlayer.new()
+		player.stream = sound
+		add_child(player)
+		player.play()
+		check("%s plays" % sound.get_class(), player.playing and sound.get_length() > 0.2)
+
+	var tween: Tween = create_tween()
+	tween.tween_property($Dot, "rotation", 1.0, 0.1)
+	await tween.finished
+	check("tween", is_equal_approx($Dot.rotation, 1.0))
+
+	await RenderingServer.frame_post_draw
+	var screen: Image = get_viewport().get_texture().get_image()
+	check("shader", screen.get_pixel(450, 100).is_equal_approx(Color8(51, 204, 255)))
+
+	var picture: Image = Image.create(8, 8, false, Image.FORMAT_RGB8)
+	picture.fill(Color.RED)
+	for kind: String in ["webp", "png"]:
+		var bytes: PackedByteArray = picture.call("save_%s_to_buffer" % kind)
+		var copy: Image = Image.new()
+		check("%s image" % kind, copy.call("load_%s_from_buffer" % kind, bytes) == OK and copy.get_pixel(4, 4).r > 0.9)
+
+	var file: ConfigFile = ConfigFile.new()
+	file.set_value("a", "b", 3)
+	file.save("user://demo.cfg")
+	var again: ConfigFile = ConfigFile.new()
+	check("saving", again.load("user://demo.cfg") == OK and again.get_value("a", "b") == 3)
+	check("json", JSON.parse_string('{"a": [1, 2]}')["a"].size() == 2)
+	print("DEMO %d/%d" % [passed, total])
+'''
+
+RING = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="24" fill="none" stroke="#fc6" stroke-width="8"/></svg>\n'
+
+# A bitmap font with four letters, each five by seven squares.
+LETTERS = {
+    "T": ("#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."),
+    "I": ("#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####"),
+    "N": ("#...#", "##..#", "##..#", "#.#.#", "#..##", "#..##", "#...#"),
+    "Y": ("#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."),
+}
+
+
+def write_bitmap_font(out: Path) -> None:
+    scale = 3
+    rows = ["".join(LETTERS[letter][y] + "." for letter in LETTERS) for y in range(7)]
+    width, height = len(rows[0]) * scale, 7 * scale
+    pixels = b"".join((b"\0" + b"".join((b"\xff" * 4 if square == "#" else b"\xff\xff\xff\0") * scale for square in row)) * scale for row in rows)
+    chunks = ((b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0)), (b"IDAT", zlib.compress(pixels)), (b"IEND", b""))
+    (out / "font.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"".join(
+        struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data)) for kind, data in chunks))
+    lines = [f'info face="Demo" size={height} bold=0 italic=0', f"common lineHeight={height + 3} base={height} scaleW={width} scaleH={height} pages=1 packed=0",
+             'page id=0 file="font.png"', f"chars count={len(LETTERS)}"]
+    lines += [f"char id={ord(letter)} x={i * 6 * scale} y=0 width={5 * scale} height={height} xoffset=0 yoffset=0 xadvance={6 * scale} page=0 chnl=15"
+              for i, letter in enumerate(LETTERS)]
+    (out / "font.fnt").write_text("\n".join(lines) + "\n")
+
+
+def write_sound(out: Path, kind: str, *options: str) -> None:
+    with wave.open(str(out / "tone.wav"), "wb") as tone:
+        tone.setnchannels(1)
+        tone.setsampwidth(2)
+        tone.setframerate(22050)
+        tone.writeframes(b"".join(struct.pack("<h", int(8000 * math.sin(i * 0.125))) for i in range(11025)))
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(out / "tone.wav"), *options, str(out / f"tone.{kind}")], check=True)
+
+
 def main() -> None:
     out = Path(sys.argv[1])
-    solid = "--3d" in sys.argv
+    kind = "3d" if "--3d" in sys.argv else "tiny" if "--tiny" in sys.argv else "2d"
     if "--godot" in sys.argv:
         slim.choose_version(sys.argv[sys.argv.index("--godot") + 1])
     preset = PRESET.replace("thread_support=false", "thread_support=true") if "--threads" in sys.argv else PRESET
+    project = PROJECT + '\n[gui]\n\ntheme/custom_font="res://font.fnt"\n' if kind == "tiny" else PROJECT
+    scene, script = {"2d": (SCENE, SCRIPT), "3d": (SCENE_3D, SCRIPT_3D), "tiny": (SCENE_TINY, SCRIPT_TINY)}[kind]
     out.mkdir(parents=True)
-    for name, text in (("project.godot", PROJECT), ("export_presets.cfg", preset), ("main.tscn", SCENE_3D if solid else SCENE), ("main.gd", SCRIPT_3D if solid else SCRIPT)):
+    for name, text in (("project.godot", project), ("export_presets.cfg", preset), ("main.tscn", scene), ("main.gd", script)):
         (out / name).write_text(text, encoding="utf-8")
-    if not solid:
-        shutil.copy(slim.engine_source() / "thirdparty/fonts/Inter_Regular.woff2", out / "font.woff2")
+    if kind != "3d":
         shutil.copy(slim.engine_source() / "tests/data/images/icon.png", out / "dot.png")
-        with wave.open(str(out / "tone.wav"), "wb") as tone:
-            tone.setnchannels(1)
-            tone.setsampwidth(2)
-            tone.setframerate(22050)
-            tone.writeframes(b"".join(struct.pack("<h", int(8000 * math.sin(i * 0.125))) for i in range(11025)))
-        subprocess.run(["ffmpeg", "-v", "error", "-i", str(out / "tone.wav"), str(out / "tone.mp3")], check=True)
+    if kind == "2d":
+        shutil.copy(slim.engine_source() / "thirdparty/fonts/Inter_Regular.woff2", out / "font.woff2")
+        write_sound(out, "mp3")
+    elif kind == "tiny":
+        (out / "ring.svg").write_text(RING)
+        write_bitmap_font(out)
+        write_sound(out, "ogg", "-ac", "2", "-c:a", "vorbis", "-strict", "experimental")  # ffmpeg's own encoder, which every build of it has
     godot = shutil.which("godot")
     if godot:  # writes the .import files that `slim.py scan` reads
         subprocess.run([godot, "--headless", "--path", str(out), "--import"], capture_output=True)

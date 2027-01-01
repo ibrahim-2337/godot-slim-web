@@ -63,7 +63,7 @@ on:
         type: boolean
         default: false
       extras:
-        description: "JPEG loading, interactive music and JavaScriptBridge.eval"
+        description: "JPEG loading, interactive music, calling JavaScript, and RegEx in 4.7 (4.8 always has it)"
         type: boolean
         default: false
       3d:

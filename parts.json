@@ -14,7 +14,7 @@
 		"noise": {"about": "FastNoiseLite and noise textures", "modules": ["noise"]},
 		"visual-shaders": {"about": "shaders made in the visual editor", "modules": ["visual_shader"]},
 		"mp3": {"about": "MP3 sound", "modules": ["mp3"]},
-		"extras": {"about": "JPEG loading, interactive music and JavaScriptBridge.eval", "modules": ["interactive_music", "jpg", "regex"], "classes": ["RegEx", "RegExMatch"], "options": ["javascript_eval"]},
+		"extras": {"about": "JPEG loading, interactive music, calling JavaScript, and RegEx in 4.7 (4.8 always has it)", "modules": ["interactive_music", "jpg", "regex"], "classes": ["RegEx", "RegExMatch"], "options": ["javascript_eval"]},
 		"3d": {"about": "3D scenes, lights and materials", "options": ["3d"]},
 		"physics-3d": {"about": "3D bodies, areas and rays, with both physics engines", "needs": ["3d"], "modules": ["godot_physics_3d", "jolt_physics"], "options": ["physics_3d"]},
 		"navigation-3d": {"about": "3D pathfinding", "needs": ["3d"], "modules": ["navigation_3d"], "options": ["navigation_3d"]},
